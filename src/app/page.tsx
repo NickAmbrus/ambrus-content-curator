@@ -64,7 +64,7 @@ export default async function LandingPage({
               .
             </p>
           </Card>
-          <div className="flex flex-col justify-between gap-6">
+          <div className="flex flex-col gap-8">
             <div>
               <h2 className="text-lg font-semibold">See it first</h2>
               <p className="mt-1 text-muted">The demo is a real digest with sample videos. No account needed.</p>

@@ -22,7 +22,7 @@ insert into public.app_config (key, value) values
   ('trending_enabled', 'false'),
   ('google_import_enabled', 'false'),
   ('search_daily_cap', '80'),           -- YouTube allows 100 searches a day per API project
-  ('general_daily_cap', '8000'),        -- YouTube allows 10,000 units a day
+  ('general_daily_cap', '8000'),        -- lowered to 1500 by a later migration
   ('email_daily_cap', '70')             -- Resend free plan: 100 a day, the rest is kept for login codes
 on conflict (key) do nothing;
 

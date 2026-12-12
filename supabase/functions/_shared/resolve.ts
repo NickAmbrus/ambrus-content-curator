@@ -48,7 +48,7 @@ async function findKnown(admin: Admin, input: ChannelInput): Promise<SourceRow |
 }
 
 async function spend(admin: Admin): Promise<void> {
-  const cap = capFrom(await getConfig(admin, ["general_daily_cap"]), "general_daily_cap", 8000);
+  const cap = capFrom(await getConfig(admin, ["general_daily_cap"]), "general_daily_cap", 1500);
   if (!(await reserveQuota(admin, "general", 1, cap))) throw new Reply(503, TEXT.quota);
 }
 

@@ -366,7 +366,7 @@ Deno.serve(async (req) => {
     errors.push(`setup: ${describeError(e)}`);
   }
   const searchCap = capFrom(config, "search_daily_cap", 80);
-  const generalCap = capFrom(config, "general_daily_cap", 8000);
+  const generalCap = capFrom(config, "general_daily_cap", 1500);
 
   if (ready) {
     const topics = detail.topics = topicsReport();

@@ -97,12 +97,19 @@ describe("buildFeed", () => {
     expect(count(medium)).toBe(6);
   });
 
-  it("does not grow the suggestion share when followed channels are quiet", () => {
+  it("never lets suggestions outnumber followed videos on a quiet day", () => {
     const f = video();
     const extras = Array.from({ length: 30 }, () => video({ reason: "similar" }));
-    const out = buildFeed([f, ...extras], { ...base, maxItems: 20, discovery: "low" });
-    expect(out.filter((e) => e.reason !== "following")).toHaveLength(3);
-    expect(out).toHaveLength(4);
+    const out = buildFeed([f, ...extras], { ...base, maxItems: 20, discovery: "medium", trending: true });
+    expect(out.filter((e) => e.reason !== "following")).toHaveLength(1);
+    expect(out).toHaveLength(2);
+    expect(out[0].reason).toBe("following");
+  });
+
+  it("builds no digest from suggestions alone", () => {
+    const extras = Array.from({ length: 30 }, () => video({ reason: "similar" }));
+    const trending = Array.from({ length: 5 }, () => video({ reason: "trending" }));
+    expect(buildFeed([...extras, ...trending], { ...base, discovery: "medium", trending: true })).toEqual([]);
   });
 
   it("includes trending only when switched on", () => {

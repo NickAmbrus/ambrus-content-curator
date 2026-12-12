@@ -1,36 +1,179 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ambrus Content Curator
 
-## Getting Started
+A scheduled, algorithm-free digest of the YouTube channels you choose. It arrives at the times you set, has a few short pages, and then it ends.
 
-First, run the development server:
+- **Try it:** https://ambrus-content-curator.vercel.app/demo (no account needed)
+- **Phone test checklist:** [`PHONE-TEST.md`](PHONE-TEST.md)
+- **Licence:** MIT. Free to use, change and host yourself.
+
+## What it does
+
+- You pick channels. Only those appear, newest first. There is no ranking by popularity.
+- You pick up to three digest times a day. New videos wait until the next one.
+- A digest is a frozen list split into short pages. The last page says "You're done". There is no infinite scroll and nothing loads by itself.
+- Videos play in YouTube's own embedded player with the app's controls underneath. Nothing autoplays, and when a video ends the app shows its own end card with no suggestions.
+- Optional: a daily time limit, hiding Shorts, a small and clearly labelled share of suggestions from topics you pick, and plain Reddit links at the end of a digest.
+- It installs to a phone's home screen and announces a digest by notification or email.
+- One button deletes your account and all your data.
+
+## What it does not do
+
+- It does not block ads. Videos play in YouTube's player, and YouTube's ads can appear there.
+- It does not show Reddit posts. Reddit closed its API to new apps, so Reddit is offered only as outbound links and the app never contacts Reddit.
+- It does not scrape YouTube pages. It reads the public channel feeds and the official YouTube Data API.
+- When a video is paused, YouTube's player may show other videos from the same channel. YouTube's rules do not allow an app to cover that.
+
+## How it is built
+
+| Part | Technology |
+|---|---|
+| Web app (installable PWA) | Next.js 16 (App Router), TypeScript, Tailwind CSS 4, hosted on Vercel |
+| Database, sign-in, scheduler | Supabase: Postgres with row level security, email-code sign-in, `pg_cron` and `pg_net` |
+| YouTube fetching | Four Supabase Edge Functions (Deno): `ingest-rss`, `enrich-videos`, `refresh-discovery`, `resolve-channel` |
+| Email | Resend (sign-in codes through Supabase SMTP, digest emails through the API) |
+| Notifications | Web Push with VAPID keys, sent from a Vercel route |
+| Bot check | Cloudflare Turnstile on the sign-in form |
+
+How a digest happens:
+
+1. Every 2 minutes `ingest-rss` reads the public feed of a few channels that are due. Each channel is checked every 3 to 12 hours.
+2. Every 10 minutes `enrich-videos` asks the YouTube API for length, live status and shape of new videos (1 quota unit per 50 videos), which also decides what is a Short.
+3. Every 5 minutes the database calls `/api/jobs/deliver`. For each person whose digest time has come it builds the digest once, stores it as a frozen list, and sends the notification and email.
+4. A daily job deletes old data. Information that came from YouTube is kept for at most 30 days.
+
+The logic for building a digest, paging, the time limit, the Shorts filter and scheduling is in `src/core` and has no dependencies. The demo runs the same code on sample data.
+
+```
+src/core/            feed builder, paging, time limit, Shorts filter, scheduling (pure, tested)
+src/adapters/        YouTube helpers, Reddit link cards, demo data
+src/app/             pages: landing, demo, login, onboarding, home, digest, watch, settings
+src/app/api/jobs/    deliver (called by the database) and keepalive
+src/lib/             Supabase clients, digest assembly, delivery, email, push
+src/components/      UI kit, feed, player
+supabase/migrations/ database schema, security rules, scheduled jobs
+supabase/functions/  the four Edge Functions and their tests
+tests/               Vitest tests for the core logic
+```
+
+## Run it on your own computer
+
+You need Node.js 22 or newer.
+
+```bash
+npm install
+```
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000/demo. The landing page and the demo work without any accounts or keys.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Host your own copy
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Everything below fits in the free plans. Plan about an hour.
 
-## Learn More
+### 1. Accounts
 
-To learn more about Next.js, take a look at the following resources:
+- [Supabase](https://supabase.com) for the database.
+- [Vercel](https://vercel.com) for the website. The free Hobby plan is for non-commercial use.
+- [Google Cloud](https://console.cloud.google.com) for a YouTube Data API v3 key. Create a project, enable "YouTube Data API v3", create an API key and restrict it to that API.
+- [Resend](https://resend.com) for email, with a domain you own verified there.
+- Optional: [Cloudflare Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile) for the bot check. Add your site's hostname to the widget.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 2. Database
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Create a Supabase project, then from this folder:
 
-## Deploy on Vercel
+```bash
+npx supabase login
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npx supabase db push --remote=YOUR_PROJECT_REF
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### 3. Secrets and Edge Functions
+
+Generate a job secret and the push keys:
+
+```bash
+openssl rand -hex 32
+```
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Give the functions their two secrets and deploy them:
+
+```bash
+npx supabase secrets set YOUTUBE_API_KEY=your-key CRON_SECRET=your-job-secret --remote=YOUR_PROJECT_REF
+```
+
+```bash
+npx supabase functions deploy --remote=YOUR_PROJECT_REF --use-api
+```
+
+### 4. Website
+
+Import the repository in Vercel and set the environment variables from [`.env.example`](.env.example). `NEXT_PUBLIC_APP_URL` is the address your site will have.
+
+### 5. Sign-in, bot check and scheduled jobs
+
+One script configures Supabase's sign-in (6-digit codes sent through Resend), the bot check, the sign-up hook and the addresses the scheduled jobs call. It reads its values from environment variables and prints no secret.
+
+```bash
+SUPABASE_ACCESS_TOKEN=... SUPABASE_PROJECT_REF=... APP_URL=https://your-site.example CRON_SECRET=... RESEND_API_KEY=... EMAIL_FROM="Curator <digest@your-domain.example>" TURNSTILE_SECRET_KEY=... node scripts/configure-supabase.mjs
+```
+
+Run it again whenever the site's address changes.
+
+### 6. Keep the free database awake
+
+Supabase pauses free projects after about a week without requests. Two things prevent that: the Vercel cron in `vercel.json`, and the GitHub Action in `.github/workflows/keepalive.yml`. For the Action, set the repository variable `APP_URL` to your site's address.
+
+## Environment variables
+
+| Name | Where | What |
+|---|---|---|
+| `NEXT_PUBLIC_APP_URL` | Vercel | Public address of the site, no trailing slash |
+| `NEXT_PUBLIC_SUPABASE_URL` | Vercel | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Vercel | Supabase publishable key |
+| `SUPABASE_SECRET_KEY` | Vercel | Supabase secret key. Server only |
+| `CRON_SECRET` | Vercel and Supabase | Shared secret for the scheduled jobs |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Vercel | Digest emails |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Vercel | Web push |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Vercel | Bot check widget. Leave empty to switch it off |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | Vercel | Optional. Shown on the privacy page |
+| `YOUTUBE_API_KEY` | Supabase secrets | Used only by the Edge Functions |
+
+## Limits you should know about
+
+- **YouTube searches: 100 a day per API project.** This is why topics are a shared, curated list and why the app has no "search for a channel" box. The cap the app allows itself is in the `app_config` table (`search_daily_cap`, default 80). Each topic is refreshed about once a day.
+- **YouTube general quota: 10,000 units a day.** Normal use needs a few hundred, and the app stops itself at `general_daily_cap` (default 1,500). Channel feeds cost nothing.
+- **Resend free plan: 100 emails a day and 3,000 a month, shared between sign-in codes and digest emails.** The app keeps digest emails under `email_daily_cap` (default 70) and skips the rest for that day. Notifications are not affected. If you expect more than a few dozen daily readers, use a paid email plan or switch digest emails off (`email_digests_enabled` in `app_config`).
+- **Supabase's built-in email sends 2 emails an hour to team members only.** Sign-in for other people needs the Resend setup from step 5.
+- **Google sign-in for importing subscriptions is not part of this version.** Google limits unverified apps to 100 people and expires their access after 7 days.
+- **Trending** is off for the whole instance by default (`trending_enabled` in `app_config`). YouTube's popular chart now covers music, films and gaming only.
+- **Invite-only mode:** set `signup_mode` to `"invite"` in `app_config` and only emails in the `leads` table with `approved = true` can create an account.
+
+## Tests
+
+```bash
+npm run check
+```
+
+That runs the type check, the unit tests and a production build.
+
+```bash
+npm run test:functions
+```
+
+That runs the Edge Function tests and needs [Deno](https://deno.com).
+
+## YouTube and Reddit
+
+This app uses YouTube API Services. People who use it agree to the [YouTube Terms of Service](https://www.youtube.com/t/terms), and Google's handling of data is described in the [Google Privacy Policy](https://policies.google.com/privacy). If you host a copy, the [YouTube API Services policies](https://developers.google.com/youtube/terms/developer-policies) apply to you. In short: keep the player unmodified and uncovered, refresh or delete YouTube data within 30 days, and publish your own privacy policy.
+
+This is an independent project. It is not affiliated with or endorsed by YouTube, Google or Reddit.

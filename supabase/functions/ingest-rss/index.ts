@@ -173,7 +173,7 @@ Deno.serve(async (req) => {
     let capValue: number | null = null;
     const cap = async () => {
       if (capValue === null) {
-        capValue = capFrom(await getConfig(admin, ["general_daily_cap"]), "general_daily_cap", 8000);
+        capValue = capFrom(await getConfig(admin, ["general_daily_cap"]), "general_daily_cap", 1500);
       }
       return capValue;
     };

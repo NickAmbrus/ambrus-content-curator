@@ -109,7 +109,9 @@ export function buildFeed(candidates: readonly Candidate[], opts: FeedOptions): 
         ).slice(0, trendingBudget)
       : [];
 
-  const extras = [...discovery, ...trending];
+  // Suggestions accompany your channels and never outnumber them. On a day
+  // with nothing new from the channels you follow there is no digest at all.
+  const extras = [...discovery, ...trending].slice(0, following.length);
   const main = following.slice(0, Math.max(0, maxItems - extras.length));
 
   // 4. Spread the extras evenly between the followed videos.

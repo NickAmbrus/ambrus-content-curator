@@ -189,7 +189,7 @@ Deno.serve(async (req) => {
 
   let cap = 8000;
   try {
-    cap = capFrom(await getConfig(admin, ["general_daily_cap"]), "general_daily_cap", 8000);
+    cap = capFrom(await getConfig(admin, ["general_daily_cap"]), "general_daily_cap", 1500);
   } catch (e) {
     errors.push(describeError(e));
   }

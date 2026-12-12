@@ -56,6 +56,8 @@ export default async function SettingsPage({
   ]);
   const channels = (follows ?? []).flatMap((f) => (f.sources ? [f.sources] : []));
   const chosen = new Set((myTopics ?? []).map((t) => t.topic_id));
+  // Forms remount when the saved values change, so a form always shows what is stored.
+  const stamp = JSON.stringify([profile, [...chosen].sort()]);
   const trendingAvailable = trendingConfig?.value === true;
   const flash = typeof sp.ok === "string" ? OK[sp.ok] : typeof sp.err === "string" ? ERR[sp.err] : undefined;
 
@@ -77,7 +79,7 @@ export default async function SettingsPage({
       </Section>
 
       <Section id="reading" title="Reading limits">
-        <ReadingForm profile={profile} back="/settings#reading" />
+        <ReadingForm key={stamp} profile={profile} back="/settings#reading" />
       </Section>
 
       <Section
@@ -85,7 +87,7 @@ export default async function SettingsPage({
         title="Suggestions"
         intro="Off by default. When on, a small share of each digest comes from outside the channels you follow, and each of those cards says why it is there."
       >
-        <form action={saveDiscovery} className="flex flex-col gap-4">
+        <form key={stamp} action={saveDiscovery} className="flex flex-col gap-4">
           <input type="hidden" name="back" value="/settings#discovery" />
           <Field label="How many suggestions">
             <Select name="discovery" defaultValue={profile.discovery}>
@@ -133,7 +135,7 @@ export default async function SettingsPage({
         title="Reddit links"
         intro="Reddit no longer lets new apps read posts. If you switch this on, the end of each digest shows plain links to today's top posts of your subreddits. The app itself never contacts Reddit."
       >
-        <form action={saveReddit} className="flex flex-col gap-4">
+        <form key={stamp} action={saveReddit} className="flex flex-col gap-4">
           <input type="hidden" name="back" value="/settings#reddit" />
           <ToggleRow name="reddit_links" defaultChecked={profile.reddit_links} label="Show Reddit links at the end of a digest" />
           <Field label="Subreddits" hint="Up to 10, separated by spaces or new lines. For example: science AskHistorians">
@@ -153,7 +155,7 @@ export default async function SettingsPage({
             <h3 className="mb-2 text-sm font-medium">Home screen</h3>
             <InstallHelp />
           </div>
-          <form action={savePreferences} className="flex flex-col gap-3">
+          <form key={stamp} action={savePreferences} className="flex flex-col gap-3">
             <input type="hidden" name="back" value="/settings#notifications" />
             <input type="hidden" name="email_digest_present" value="1" />
             <ToggleRow
