@@ -34,7 +34,18 @@ The build started on 12 Dec 2026. Stage 0 (repo, skeleton deploy, domain, feed p
 
 ## Review points for the feed and player
 
-Filled in during stages 1 and 2.
+Try them at `/demo` (no sign-in needed). These are choices I made that you may want changed. None of them block anything.
+
+1. **Order of a digest.** Followed channels come newest first. One channel gets at most 3 videos per digest so a busy channel cannot fill it.
+2. **Suggestions.** "Low" allows up to 15% of a digest from outside your follows, "medium" up to 30%, "off" none. Trending adds up to 10% when switched on. Every suggested card says why it is there.
+3. **Digest size.** Default is 18 videos in pages of 6. Both are settings.
+4. **The end.** The last page shows "You're done" and there is no button that loads more.
+5. **Time limit behaviour.** When today's minutes are used up, the next page and other videos stay closed. A video that is already playing is allowed to finish.
+6. **Player controls.** Play, pause, back and forward 10 seconds, seek bar, mute, speed, full screen. They sit below the video because YouTube forbids drawing over its player.
+7. **End of a video.** The player returns to its start picture and the app shows "Video finished" with one button back to the digest. No suggestions, nothing starts by itself.
+8. **What YouTube still shows.** With compliant mode YouTube can show a row of videos from the same channel when a video is paused. YouTube's rules do not allow hiding that.
+9. **Opened videos** are dimmed in the list and marked "opened".
+10. **Reddit** appears only as plain links at the end of a digest, and only if you switch it on.
 
 ## Blockers
 

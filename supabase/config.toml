@@ -1,0 +1,15 @@
+# Minimal Supabase project config. Functions check a shared secret or the
+# caller's session themselves, so gateway JWT verification is off.
+project_id = "ambrus-content-curator"
+
+[functions.ingest-rss]
+verify_jwt = false
+
+[functions.enrich-videos]
+verify_jwt = false
+
+[functions.refresh-discovery]
+verify_jwt = false
+
+[functions.resolve-channel]
+verify_jwt = false
