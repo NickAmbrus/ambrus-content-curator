@@ -2,7 +2,7 @@
 
 ## Morning summary
 
-Written 12 Dec 2026, 10:00. The whole app is built, pushed to GitHub and live at https://ambrus-content-curator.vercel.app. **What works (each checked by me):** the landing page with sign-up, the demo, sign-in by 6-digit email code, adding channels, digest times, a digest built and delivered on schedule by the database's own timer through the live site, the digest pages with "You're done", the player with its controls and end card, the daily time limit, suggestions and Reddit links when switched on, the digest email (accepted by Resend), settings, and one-click account deletion (I confirmed that every personal row is gone afterwards). 58 app tests and 51 server-function tests pass. **What to test:** sign in on the live site with your own email (the "Verify you are human" box needs a real person, so this is the one step I could not do on the live address), add two or three channels, set a digest time 10 minutes ahead and watch it arrive. Then run `PHONE-TEST.md` on your iPhone and an Android phone, which is where notifications and installing to the home screen get checked. **What needs you:** one DNS record at Hostinger so the app moves to curator.nickambrus.com (`BLOCKERS.md`, 2 minutes), and your opinion on the ten review points below.
+Written 12 Dec 2026, 10:00. The whole app is built, pushed to GitHub and live at https://curator.nickambrus.com. **What works (each checked by me):** the landing page with sign-up, the demo, sign-in by 6-digit email code, adding channels, digest times, a digest built and delivered on schedule by the database's own timer through the live site, the digest pages with "You're done", the player with its controls and end card, the daily time limit, suggestions and Reddit links when switched on, the digest email (accepted by Resend), settings, and one-click account deletion (I confirmed that every personal row is gone afterwards). 58 app tests and 51 server-function tests pass. **What to test:** sign in on the live site with your own email (the "Verify you are human" box needs a real person, so this is the one step I could not do on the live address), add two or three channels, set a digest time 10 minutes ahead and watch it arrive. Then run `PHONE-TEST.md` on your iPhone and an Android phone, which is where notifications and installing to the home screen get checked. **What needs you:** your opinion on the ten review points below. The app moved to curator.nickambrus.com on 12 Dec at 10:15 after the DNS record was added; the old vercel.app address keeps working.
 
 ## Status
 
@@ -21,8 +21,8 @@ In progress: nothing. Next: your phone test and review, then fixes from it.
 
 ## Links
 
-- App: https://ambrus-content-curator.vercel.app
-- Demo (no sign-in): https://ambrus-content-curator.vercel.app/demo
+- App: https://curator.nickambrus.com
+- Demo (no sign-in): https://curator.nickambrus.com/demo
 - Code: https://github.com/NickAmbrus/ambrus-content-curator
 - Phone checklist: `PHONE-TEST.md`
 - Self-hosting guide: `README.md`
@@ -63,7 +63,7 @@ Not checked by me, because it needs a person or a phone: passing the bot check o
 - Player: compliant mode only. App controls sit outside the player, nothing is drawn on top of it, the app's end card appears below the player.
 - Reddit: link cards only ("Open r/x top of today"), off by default. Reddit closed its API to new apps, so native posts are out of v1.
 - Topics: curated list of 42, shared across users, because YouTube allows 100 searches a day per deployment.
-- Domain: `curator.nickambrus.com` for the app and for sending email. Until the DNS record exists the app uses the vercel.app address.
+- Domain: `curator.nickambrus.com` for the app and for sending email. The vercel.app address still works as a second door.
 - Hosting: Vercel Hobby (non-commercial) and Supabase free plan.
 - Sign-in: 6-digit email code, no passwords. Google sign-in and subscription import are left out of this version.
 

@@ -2,7 +2,7 @@
 
 A scheduled, algorithm-free digest of the YouTube channels you choose. It arrives at the times you set, has a few short pages, and then it ends.
 
-- **Try it:** https://ambrus-content-curator.vercel.app/demo (no account needed)
+- **Try it:** https://curator.nickambrus.com/demo (no account needed)
 - **Phone test checklist:** [`PHONE-TEST.md`](PHONE-TEST.md)
 - **Licence:** MIT. Free to use, change and host yourself.
 

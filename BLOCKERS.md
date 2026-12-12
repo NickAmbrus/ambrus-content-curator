@@ -4,20 +4,7 @@ Things only Nick can do. Each entry says exactly what to click. The build never 
 
 ## Open
 
-### 1. Point `curator.nickambrus.com` at the app (2 minutes)
-
-Hostinger had logged out when the build reached this step, and the build agent cannot type passwords.
-Until this is done the app lives at https://ambrus-content-curator.vercel.app and everything works there.
-
-Either log in to Hostinger in the browser tab left open and tell Claude "Hostinger is logged in", or add the record yourself:
-
-1. Open https://hpanel.hostinger.com/domain/nickambrus.com/dns
-2. Under "Manage DNS records" choose Type `CNAME`.
-3. Name: `curator`
-4. Target: `3e14c7db0a1e313b.vercel-dns-017.com`
-5. TTL: leave the default. Click "Add Record".
-
-Vercel then issues the certificate on its own within a few minutes. Tell Claude when it is done so the app's links and emails switch to the new address.
+Nothing is open.
 
 ## Known from the start (not urgent)
 
@@ -29,4 +16,4 @@ Vercel then issues the certificate on its own within a few minutes. Tell Claude 
 
 ## Resolved
 
-None yet.
+- **12 Dec 2026: `curator.nickambrus.com` points at the app.** CNAME `curator` → `3e14c7db0a1e313b.vercel-dns-017.com` added at Hostinger. Vercel issued the certificate, and the app's links, sign-in emails and scheduled jobs now use the new address.

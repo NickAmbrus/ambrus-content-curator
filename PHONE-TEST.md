@@ -1,7 +1,7 @@
 # Phone test checklist
 
 About 15 minutes per phone. Tick each line or write what happened instead.
-App address: https://ambrus-content-curator.vercel.app
+App address: https://curator.nickambrus.com
 
 ## Before you start
 
