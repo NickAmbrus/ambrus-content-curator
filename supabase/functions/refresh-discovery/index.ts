@@ -112,8 +112,18 @@ function foundFrom(videoId: unknown, snippet: any): Found | null {
   };
 }
 
-async function refreshTopics(admin: Admin, users: Set<string>, searchCap: number, deadline: number) {
-  const out = { due: 0, searched: 0, videos: 0, stopped: null as string | null };
+const topicsReport = () => ({ due: 0, searched: 0, videos: 0, stopped: null as string | null });
+const similarReport = () => ({ checked: 0, featured: 0, new_sources: 0, stopped: null as string | null });
+const trendingReport = (enabled: boolean) => ({ enabled, regions: 0, videos: 0, stopped: null as string | null });
+
+// Each part fills in the report it is handed, so the numbers survive when it stops early with an error.
+async function refreshTopics(
+  admin: Admin,
+  users: Set<string>,
+  searchCap: number,
+  deadline: number,
+  out: ReturnType<typeof topicsReport>,
+) {
   if (users.size === 0) return out;
 
   const picks = await fetchAll<{ user_id: string; topic_id: string }>((from, to) =>
@@ -168,8 +178,13 @@ async function refreshTopics(admin: Admin, users: Set<string>, searchCap: number
   return out;
 }
 
-async function refreshSimilar(admin: Admin, users: Set<string>, generalCap: number, deadline: number) {
-  const out = { checked: 0, featured: 0, new_sources: 0, stopped: null as string | null };
+async function refreshSimilar(
+  admin: Admin,
+  users: Set<string>,
+  generalCap: number,
+  deadline: number,
+  out: ReturnType<typeof similarReport>,
+) {
   if (users.size === 0) return out;
 
   const follows = await fetchAll<{ user_id: string; source_id: string }>((from, to) =>
@@ -263,9 +278,13 @@ async function refreshSimilar(admin: Admin, users: Set<string>, generalCap: numb
   return out;
 }
 
-async function refreshTrending(admin: Admin, enabled: boolean, generalCap: number, deadline: number) {
-  const out = { enabled, regions: 0, videos: 0, stopped: null as string | null };
-  if (!enabled) return out;
+async function refreshTrending(
+  admin: Admin,
+  generalCap: number,
+  deadline: number,
+  out: ReturnType<typeof trendingReport>,
+) {
+  if (!out.enabled) return out;
 
   const rows = await fetchAll<{ region: string }>((from, to) =>
     admin.from("profiles").select("region").eq("trending", true).order("user_id").range(from, to)
@@ -350,18 +369,21 @@ Deno.serve(async (req) => {
   const generalCap = capFrom(config, "general_daily_cap", 8000);
 
   if (ready) {
+    const topics = detail.topics = topicsReport();
     try {
-      detail.topics = await refreshTopics(admin, users, searchCap, deadline);
+      await refreshTopics(admin, users, searchCap, deadline, topics);
     } catch (e) {
       errors.push(`topics: ${describeError(e)}`);
     }
+    const similar = detail.similar = similarReport();
     try {
-      detail.similar = await refreshSimilar(admin, users, generalCap, deadline);
+      await refreshSimilar(admin, users, generalCap, deadline, similar);
     } catch (e) {
       errors.push(`similar: ${describeError(e)}`);
     }
+    const trending = detail.trending = trendingReport(config.trending_enabled === true);
     try {
-      detail.trending = await refreshTrending(admin, config.trending_enabled === true, generalCap, deadline);
+      await refreshTrending(admin, generalCap, deadline, trending);
     } catch (e) {
       errors.push(`trending: ${describeError(e)}`);
     }

@@ -108,6 +108,12 @@ function fromUrl(candidate: string): ChannelInput {
     case "live":
     case "embed":
     case "v":
+      if (second === "live_stream") {
+        // Embedded "whatever this channel is streaming" player.
+        const channel = url.searchParams.get("channel") ?? "";
+        return CHANNEL_ID_RE.test(channel) ? { kind: "channel_id", channelId: channel } : invalid("unsupported_link");
+      }
+      if (second === "videoseries") return invalid("unsupported_link"); // a playlist player
       return VIDEO_ID_RE.test(second)
         ? { kind: "video", videoId: second }
         : invalid("unsupported_link");
@@ -116,6 +122,9 @@ function fromUrl(candidate: string): ChannelInput {
   if (segments.length >= 1 && !RESERVED.has(first.toLowerCase())) return invalid("custom_url");
   return invalid("unsupported_link");
 }
+
+const LINK_IN_TEXT_RE =
+  /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\/[^\s<>"'()]*/i;
 
 function looksLikeLink(token: string): boolean {
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(token) || /^[^\s/@]+\.[a-z]{2,}(?:[/:?#]|$)/i.test(token);
@@ -131,8 +140,8 @@ export function parseChannelInput(raw: unknown): ChannelInput {
   const tokens = text.split(/\s+/);
   if (tokens.length > 1) {
     // Shared text such as "Watch this: https://youtu.be/...". Use the first YouTube link in it.
-    const link = tokens.find((t) => /(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(t));
-    return link ? fromUrl(link.replace(/[),.;!]+$/, "")) : invalid("plain_words");
+    const link = LINK_IN_TEXT_RE.exec(text)?.[0];
+    return link ? fromUrl(link.replace(/[.,;:!?]+$/, "")) : invalid("plain_words");
   }
 
   if (CHANNEL_ID_RE.test(text)) return { kind: "channel_id", channelId: text };

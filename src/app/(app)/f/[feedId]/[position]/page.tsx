@@ -1,0 +1,62 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { TimeUp } from "@/components/app/TimeUp";
+import { UsageTracker } from "@/components/app/UsageTracker";
+import { WatchView } from "@/components/player/WatchView";
+import { PageShell } from "@/components/ui";
+import { getBudget } from "@/lib/digest";
+import { getFeed, getFeedItem } from "@/lib/feeds";
+import { reasonLabel } from "@/lib/format";
+import { createAdminClient, createClient, requireOnboarded } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Watch" };
+
+export default async function WatchPage({ params }: { params: Promise<{ feedId: string; position: string }> }) {
+  const { feedId, position: rawPosition } = await params;
+  const { profile } = await requireOnboarded();
+  const supabase = await createClient();
+  const feed = await getFeed(supabase, feedId);
+  if (!feed || !/^\d{1,3}$/.test(rawPosition)) notFound();
+  const position = Number(rawPosition);
+  const item = await getFeedItem(supabase, feed, position);
+  if (!item) notFound();
+
+  const backHref = `/f/${feed.id}?p=${Math.floor(position / feed.page_size) + 1}`;
+  const now = new Date();
+  const budget = await getBudget(supabase, profile, now);
+  if (budget.exhausted) {
+    return (
+      <PageShell>
+        <TimeUp limitSeconds={budget.limitSeconds} />
+      </PageShell>
+    );
+  }
+
+  if (!item.opened) {
+    // Ownership was established above through row level security; only the server may write digests.
+    await createAdminClient()
+      .from("feed_items")
+      .update({ opened_at: now.toISOString() })
+      .eq("feed_id", feed.id)
+      .eq("position", position)
+      .is("opened_at", null);
+  }
+
+  const why = reasonLabel(item.reason);
+  return (
+    <PageShell width="lg">
+      {budget.limited ? <UsageTracker /> : null}
+      <WatchView
+        videoId={item.externalId}
+        title={item.title}
+        sourceTitle={item.sourceTitle}
+        publishedAt={item.publishedAt}
+        durationSeconds={item.durationSeconds}
+        backHref={backHref}
+        backLabel="Back to your digest"
+        now={now}
+        notice={why ? <p className="mb-3 text-sm text-muted">{why}</p> : undefined}
+      />
+    </PageShell>
+  );
+}

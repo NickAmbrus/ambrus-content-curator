@@ -102,7 +102,9 @@ async function enrichItems(admin: Admin, cap: number) {
     if (!resource) {
       // Deleted or private.
       out.missing++;
-      return admin.from("items").update({ embeddable: false, is_live: false, enriched_at }).eq("id", item.id);
+      return admin.from("items")
+        .update({ embeddable: false, is_live: false, is_short: item.rss_short, enriched_at })
+        .eq("id", item.id);
     }
     const facts = videoFacts(resource, item.rss_short);
     out.enriched++;

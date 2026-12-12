@@ -44,7 +44,7 @@ interface Source {
 interface Counts {
   due: number;
   checked: number;
-  ok: number;
+  fetched: number;
   failed: number;
   new_items: number;
   fallback_used: number;
@@ -119,7 +119,7 @@ async function handleSource(admin: Admin, source: Source, counts: Counts, deadli
     if (feed.title) update.title = feed.title;
     const { error } = await admin.from("sources").update(update).eq("id", source.id);
     if (error) throw new Error(`sources update: ${error.message}`);
-    counts.ok++;
+    counts.fetched++;
     return;
   }
 
@@ -151,7 +151,7 @@ Deno.serve(async (req) => {
   const started = Date.now();
   const deadline = started + BUDGET_MS;
   const counts: Counts = {
-    due: 0, checked: 0, ok: 0, failed: 0, new_items: 0, fallback_used: 0,
+    due: 0, checked: 0, fetched: 0, failed: 0, new_items: 0, fallback_used: 0,
     fallback_skipped_quota: 0, left_for_next_run: 0, statuses: {}, errors: [],
   };
   let admin: Admin;

@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 // dynamic, and the classic rendering model keeps the build predictable.
 // partialPrefetching requires cacheComponents, so it is off as well.
 const nextConfig: NextConfig = {
+  // web-push is a plain Node library; load it at run time instead of bundling it.
+  serverExternalPackages: ["web-push"],
   cacheComponents: false,
   partialPrefetching: false,
   turbopack: {

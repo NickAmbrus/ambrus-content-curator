@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=UCtestChannel0000000000AA"/>
+ <id>yt:channel:testChannel0000000000AA</id>
+ <yt:channelId>testChannel0000000000AA</yt:channelId>
+ <title>Tools &amp; Timber</title>
+ <link rel="alternate" href="https://www.youtube.com/channel/UCtestChannel0000000000AA"/>
+ <author>
+  <name>Tools &amp; Timber</name>
+  <uri>https://www.youtube.com/channel/UCtestChannel0000000000AA</uri>
+ </author>
+ <published>2014-03-02T10:11:12+00:00</published>
+ <entry>
+  <id>yt:video:shortAAAAA1</id>
+  <yt:videoId>shortAAAAA1</yt:videoId>
+  <yt:channelId>UCtestChannel0000000000AA</yt:channelId>
+  <title>Sharpen a chisel in 40 seconds</title>
+  <link rel="alternate" href="https://www.youtube.com/shorts/shortAAAAA1"/>
+  <author>
+   <name>Tools &amp; Timber</name>
+   <uri>https://www.youtube.com/channel/UCtestChannel0000000000AA</uri>
+  </author>
+  <published>2026-12-11T17:00:54+00:00</published>
+  <updated>2026-12-11T19:31:52+00:00</updated>
+  <media:group>
+   <media:title>Sharpen a chisel in 40 seconds</media:title>
+   <media:content url="https://www.youtube.com/v/shortAAAAA1?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i4.ytimg.com/vi/shortAAAAA1/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Quick tip.</media:description>
+   <media:community>
+    <media:starRating count="1204" average="5.00" min="1" max="5"/>
+    <media:statistics views="48211"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:long-BBBB_2</id>
+  <yt:videoId>long-BBBB_2</yt:videoId>
+  <yt:channelId>UCtestChannel0000000000AA</yt:channelId>
+  <title>Building a workbench: mortise &amp; tenon, &quot;the hard way&quot; &#8211; part 1 &lt;full build&gt; it&#39;s done</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=long-BBBB_2"/>
+  <author>
+   <name>Tools &amp; Timber</name>
+   <uri>https://www.youtube.com/channel/UCtestChannel0000000000AA</uri>
+  </author>
+  <published>2026-12-05T15:00:00+00:00</published>
+  <updated>2026-12-06T08:00:00+00:00</updated>
+  <media:group>
+   <media:title>Building a workbench: mortise &amp; tenon</media:title>
+   <media:content url="https://www.youtube.com/v/long-BBBB_2?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i1.ytimg.com/vi/long-BBBB_2/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Part one of the build.
+Second line of the description with a &lt;title&gt;fake&lt;/title&gt; inside.</media:description>
+   <media:community>
+    <media:starRating count="9000" average="5.00" min="1" max="5"/>
+    <media:statistics views="310000"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:oldCCCCCCC3</id>
+  <yt:videoId>oldCCCCCCC3</yt:videoId>
+  <yt:channelId>UCtestChannel0000000000AA</yt:channelId>
+  <title>Shop tour 2026</title>
+  <link href="https://www.youtube.com/watch?v=oldCCCCCCC3" rel="alternate"/>
+  <author>
+   <name>Tools &amp; Timber</name>
+   <uri>https://www.youtube.com/channel/UCtestChannel0000000000AA</uri>
+  </author>
+  <published>2026-10-01T09:30:00+00:00</published>
+  <updated>2026-10-02T09:30:00+00:00</updated>
+  <media:group>
+   <media:title>Shop tour 2026</media:title>
+   <media:content url="https://www.youtube.com/v/oldCCCCCCC3?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/oldCCCCCCC3/hqdefault.jpg" width="480" height="360"/>
+   <media:description></media:description>
+   <media:community>
+    <media:starRating count="12" average="5.00" min="1" max="5"/>
+    <media:statistics views="900"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:broken</id>
+  <yt:videoId>broken</yt:videoId>
+  <title>Entry with a bad id is skipped</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=broken"/>
+  <published>2026-12-10T09:30:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:nodateDDDD4</id>
+  <yt:videoId>nodateDDDD4</yt:videoId>
+  <title>Entry without a date is skipped</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=nodateDDDD4"/>
+ </entry>
+</feed>

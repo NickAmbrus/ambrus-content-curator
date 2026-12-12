@@ -1,0 +1,104 @@
+import type { Metadata } from "next";
+import { GOOGLE_PRIVACY_URL, YOUTUBE_TERMS_URL } from "@/adapters/youtube";
+import { Prose } from "@/components/Prose";
+import { HeaderLink, SiteFooter, SiteHeader } from "@/components/SiteHeader";
+import { PageShell, PageTitle } from "@/components/ui";
+
+export const metadata: Metadata = { title: "Privacy" };
+
+const CONTACT = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
+const ISSUES = "https://github.com/NickAmbrus/ambrus-content-curator/issues";
+
+export default function PrivacyPage() {
+  return (
+    <>
+      <SiteHeader>
+        <HeaderLink href="/demo">Demo</HeaderLink>
+        <HeaderLink href="/login">Sign in</HeaderLink>
+      </SiteHeader>
+      <PageShell width="lg">
+        <PageTitle sub="Last updated 12 December 2026">Privacy</PageTitle>
+        <Prose>
+          <p>
+            Ambrus Content Curator is a free, non-commercial project run by Nick Ambrus. This page says, in plain words,
+            what the app stores about you and why. The short version: as little as possible, no advertising, no
+            analytics, and you can delete everything yourself with one button.
+          </p>
+
+          <h2>What is stored</h2>
+          <ul>
+            <li>Your email address, to sign you in and, if you leave it switched on, to tell you a digest is ready.</li>
+            <li>The channels you follow, the topics you picked and your settings (digest times, timezone, limits).</li>
+            <li>Your digests: which videos each one contained and which of them you opened.</li>
+            <li>If you set a daily time limit: the number of seconds the app was open each day. Without a limit this is not recorded.</li>
+            <li>If you switch on notifications: the address your browser gives the app to reach that device.</li>
+            <li>A log of when digests were delivered, so that none is sent twice.</li>
+          </ul>
+          <p>
+            The app does not store passwords (there are none), does not use advertising or analytics trackers, and never
+            sells or shares your data.
+          </p>
+
+          <h2>YouTube</h2>
+          <p>
+            The app uses YouTube API Services to look up channels and videos, and videos play in YouTube&apos;s own embedded
+            player. By using the app you also agree to the{" "}
+            <a href={YOUTUBE_TERMS_URL} rel="noopener">
+              YouTube Terms of Service
+            </a>
+            . When a video player loads, YouTube (Google) receives the usual technical data such as your IP address, and
+            may set cookies when you play a video. Google&apos;s handling of that data is described in the{" "}
+            <a href={GOOGLE_PRIVACY_URL} rel="noopener">
+              Google Privacy Policy
+            </a>
+            . The app does not ask for access to your YouTube or Google account.
+          </p>
+          <p>Information about videos and channels that came from YouTube is refreshed or deleted within 30 days.</p>
+
+          <h2>Services that process data for the app</h2>
+          <ul>
+            <li>Supabase: database and sign-in, hosted in the European Union (Frankfurt).</li>
+            <li>Vercel: runs the website.</li>
+            <li>Resend: sends the sign-in codes and digest emails.</li>
+            <li>Cloudflare Turnstile: the quick check on the sign-in form that keeps bots out.</li>
+            <li>Your browser&apos;s push service (Apple, Google or Mozilla), only if you switch on notifications.</li>
+          </ul>
+
+          <h2>How long things are kept</h2>
+          <ul>
+            <li>Digests and the delivery log: 30 days.</li>
+            <li>Daily time totals: 90 days.</li>
+            <li>Your account and settings: until you delete the account.</li>
+          </ul>
+
+          <h2>Your choices</h2>
+          <ul>
+            <li>Delete your account and all of the above at once: Settings, Account, &quot;Delete my account&quot;. It takes effect immediately.</li>
+            <li>Stop emails or notifications at any time in Settings.</li>
+            <li>
+              Ask a question or request a copy of your data:{" "}
+              {CONTACT ? <a href={`mailto:${CONTACT}`}>{CONTACT}</a> : <a href={ISSUES} rel="noopener">open an issue on GitHub</a>}.
+            </li>
+          </ul>
+          <p>
+            The legal basis for this processing is your request to use the service (Article 6(1)(b) of the GDPR). If you
+            live in the European Union you also have the right to complain to your data protection authority.
+          </p>
+
+          <h2>Cookies</h2>
+          <p>
+            The app sets one kind of cookie of its own: the one that keeps you signed in. Cloudflare&apos;s check and
+            YouTube&apos;s player may set their own, as described above.
+          </p>
+
+          <h2>Running your own copy</h2>
+          <p>
+            The app is open source. If you use a copy that someone else runs, that person is responsible for your data
+            there, and this page describes only the copy at this address.
+          </p>
+        </Prose>
+      </PageShell>
+      <SiteFooter />
+    </>
+  );
+}

@@ -1,6 +1,6 @@
 // Server-side helpers shared by the functions. Nothing here touches the
 // network or the environment until a function is called.
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 export type Admin = SupabaseClient;
 
