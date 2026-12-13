@@ -17,8 +17,9 @@ function publicEnv() {
 
 /** Client that acts as the signed-in person. Row level security applies. */
 export async function createClient(): Promise<Db> {
-  const { url, key } = publicEnv();
+  // Cookies first: reading them marks the page as per-request, so a build without keys never tries to prerender it.
   const store = await cookies();
+  const { url, key } = publicEnv();
   return createServerClient<Database>(url, key, {
     cookies: {
       getAll: () => store.getAll(),
