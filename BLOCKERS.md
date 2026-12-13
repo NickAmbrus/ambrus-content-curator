@@ -40,10 +40,10 @@ Nothing here stops the app from working. Each point needs a decision or a step f
 
 ## Open after round three (13 Dec 2026)
 
-1. **Donation link.** Still hidden. Send the address of your donation page and it shows in Settings, the site footer and the email.
+1. **Donation link.** Done on 13 Dec 2026: ko-fi.com/nickambrus, shown on `/support`.
 2. **AI for custom goals.** Free for you only if each person pastes their own AI key. Say "add bring-your-own-key" if you want it next to the rule form.
 3. **Search across all of YouTube.** Possible within YouTube's free allowance of about 100 searches a day for the whole app. Say so if you want it with a visible daily counter.
 
-### Donation account (13 Dec 2026, evening)
+### Donation account (13 Dec 2026, evening). Done
 
 Nick asked me to choose and set up the donation service. Choice: Ko-fi. The sign-up page is open in his browser. His steps, which I may not do for him: create the account (password or the Google button, and accepting Ko-fi's terms), and connect PayPal or Stripe for payouts. After that he sends the page address (for example ko-fi.com/nickambrus). Then I set `NEXT_PUBLIC_DONATE_URL` on Vercel, redeploy, and check `/support` and the three links.
