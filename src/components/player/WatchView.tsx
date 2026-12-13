@@ -5,6 +5,28 @@ import type { Chapter } from "@/core/types";
 import { formatDuration, timeAgo } from "@/lib/format";
 import { Player } from "./Player";
 
+const URL_PATTERN = /(https?:\/\/[^\s<>"']+)/g;
+
+/** Plain text with its web addresses turned into links that open in a new tab. */
+function Linkified({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(URL_PATTERN).map((part, i) => {
+        if (i % 2 === 0) return part;
+        const href = part.replace(/[.,;:!?)\]]+$/, "");
+        return (
+          <span key={i}>
+            <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="underline">
+              {href}
+            </a>
+            {part.slice(href.length)}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 /** The watch screen: the player, its controls, the title, one way back and the chapters. No suggestions. */
 export function WatchView({
   videoId,
@@ -17,6 +39,7 @@ export function WatchView({
   now,
   notice,
   chapters,
+  description,
 }: {
   videoId: string;
   title: string;
@@ -28,6 +51,8 @@ export function WatchView({
   now: Date;
   notice?: ReactNode;
   chapters?: Chapter[] | null;
+  /** The video's own description. Shown folded, so links in it are within reach. */
+  description?: string | null;
 }) {
   const meta = [sourceTitle, publishedAt ? timeAgo(publishedAt, now) : null, formatDuration(durationSeconds)]
     .filter(Boolean)
@@ -38,6 +63,14 @@ export function WatchView({
       <Player videoId={videoId} title={title} backHref={backHref} backLabel={backLabel} chapters={chapters}>
         <h1 className="mt-5 text-xl font-semibold leading-snug">{title}</h1>
         <p className="mt-1 text-sm text-muted">{meta}</p>
+        {description && description.trim() ? (
+          <details className="mt-3 rounded-xl border border-line bg-surface">
+            <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-medium">Open description</summary>
+            <p className="whitespace-pre-wrap break-words border-t border-line px-4 py-3 text-sm leading-relaxed">
+              <Linkified text={description.trim()} />
+            </p>
+          </details>
+        ) : null}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row">
           <LinkButton href={backHref} variant="secondary">
             {backLabel}

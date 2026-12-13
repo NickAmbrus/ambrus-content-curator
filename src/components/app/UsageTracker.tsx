@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { FLUSH_INTERVAL_SECONDS } from "@/core/budget";
 
 /**
- * Counts the seconds this page is really on screen and reports them to the
- * server about twice a minute. Mounted only for people who set a daily limit.
- * When the limit is reached it shows a calm notice. A video that is already
- * playing may finish; the server keeps the next page and other videos closed.
+ * Counts the seconds a digest or a video is really on screen and reports them
+ * to the server about twice a minute. The total feeds the daily limit and the
+ * monthly report in the digest email. With a limit set, reaching it shows a
+ * calm notice. A video that is already playing may finish; the server keeps
+ * the next page and other videos closed.
  */
-export function UsageTracker({ initiallyExhausted = false }: { initiallyExhausted?: boolean }) {
+export function UsageTracker({ limited = true, initiallyExhausted = false }: { limited?: boolean; initiallyExhausted?: boolean }) {
   const pending = useRef(0);
   const [exhausted, setExhausted] = useState(initiallyExhausted);
 
@@ -52,11 +53,10 @@ export function UsageTracker({ initiallyExhausted = false }: { initiallyExhauste
     };
   }, []);
 
-  if (!exhausted) return null;
+  if (!limited || !exhausted) return null;
   return (
     <div role="status" className="mb-4 rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm">
-      <strong>That&apos;s your time for today.</strong> You can finish what is playing. Everything else in this digest
-      waits for you tomorrow.
+      <strong>That&apos;s your time for today.</strong> You can finish what is playing.
     </div>
   );
 }

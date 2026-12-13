@@ -42,6 +42,12 @@ export default async function OnboardingPage({
   // The step is always written into the address, so a screen that refreshes itself stays on its step.
   if (sp.step !== "1" && sp.step !== "2" && sp.step !== "3") {
     const resume = channels.length === 0 ? 1 : (schedules ?? []).length === 0 ? 2 : 3;
+    // With channels and a time in place there is nothing left that is required. Step 3 is all
+    // optional and lives in Settings too, so a returning person goes straight to their digests.
+    if (resume === 3 && profile) {
+      await supabase.from("profiles").update({ onboarded_at: new Date().toISOString() }).eq("user_id", user.id);
+      redirect("/home");
+    }
     redirect(`/onboarding?step=${resume}`);
   }
   const step = Number(sp.step);

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getDemoFeed } from "@/adapters/demo";
-import { subredditLinks } from "@/adapters/reddit-links";
 import { FeedView } from "@/components/feed/FeedView";
 import { HeaderLink, SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { LinkButton, Notice, PageShell, PageTitle } from "@/components/ui";
@@ -50,7 +49,7 @@ export default async function DemoPage({
           total={feed.total}
           now={now}
           hrefForPage={(p) => q(p)}
-          linkCards={subredditLinks(["blender"])}
+          summary={`Page ${feed.page.page} of ${feed.page.pageCount} · ${feed.total} videos in this digest`}
           doneNote="In the real app the next digest arrives at the time you chose, and not before."
           doneAction={<LinkButton href="/">Get your own digest</LinkButton>}
         />

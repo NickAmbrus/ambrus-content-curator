@@ -151,6 +151,7 @@ export type Database = {
           feed_id: string
           item_id: string
           opened_at: string | null
+          page: number
           position: number
           reason: string
         }
@@ -159,6 +160,7 @@ export type Database = {
           feed_id: string
           item_id: string
           opened_at?: string | null
+          page: number
           position: number
           reason?: string
         }
@@ -166,6 +168,7 @@ export type Database = {
           feed_id?: string
           item_id?: string
           opened_at?: string | null
+          page?: number
           position?: number
           reason?: string
         }
@@ -189,9 +192,11 @@ export type Database = {
       feeds: {
         Row: {
           created_at: string
+          extra_count: number
           id: string
           item_count: number
           local_date: string
+          page_count: number
           page_size: number
           schedule_id: string | null
           slot_time: string
@@ -200,9 +205,11 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          extra_count?: number
           id?: string
           item_count?: number
           local_date: string
+          page_count: number
           page_size: number
           schedule_id?: string | null
           slot_time: string
@@ -210,9 +217,11 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          extra_count?: number
           id?: string
           item_count?: number
           local_date?: string
+          page_count?: number
           page_size?: number
           schedule_id?: string | null
           slot_time?: string
@@ -259,6 +268,7 @@ export type Database = {
         Row: {
           category_id: number | null
           chapters: Json | null
+          description: string | null
           duration_seconds: number | null
           embeddable: boolean | null
           enrich_attempts: number
@@ -279,6 +289,7 @@ export type Database = {
         Insert: {
           category_id?: number | null
           chapters?: Json | null
+          description?: string | null
           duration_seconds?: number | null
           embeddable?: boolean | null
           enrich_attempts?: number
@@ -298,6 +309,7 @@ export type Database = {
         Update: {
           category_id?: number | null
           chapters?: Json | null
+          description?: string | null
           duration_seconds?: number | null
           embeddable?: boolean | null
           enrich_attempts?: number
@@ -380,17 +392,21 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          custom_modes: NonNullable<Json>
           daily_minutes: number | null
           discovery: string
           email_digest: boolean
           feed_mode: string
+          hidden_modes: string[]
           hide_shorts: boolean
-          max_items: number
+          max_items: number | null
           onboarded_at: string | null
           page_size: number
           reddit_links: boolean
           region: string
           subreddits: string[]
+          suggest_per_page: number
+          suggest_separate: boolean
           timezone: string
           timezone_auto: boolean
           trending: boolean
@@ -400,17 +416,21 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          custom_modes?: NonNullable<Json>
           daily_minutes?: number | null
           discovery?: string
           email_digest?: boolean
           feed_mode?: string
+          hidden_modes?: string[]
           hide_shorts?: boolean
-          max_items?: number
+          max_items?: number | null
           onboarded_at?: string | null
           page_size?: number
           reddit_links?: boolean
           region?: string
           subreddits?: string[]
+          suggest_per_page?: number
+          suggest_separate?: boolean
           timezone?: string
           timezone_auto?: boolean
           trending?: boolean
@@ -419,17 +439,21 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          custom_modes?: NonNullable<Json>
           daily_minutes?: number | null
           discovery?: string
           email_digest?: boolean
           feed_mode?: string
+          hidden_modes?: string[]
           hide_shorts?: boolean
-          max_items?: number
+          max_items?: number | null
           onboarded_at?: string | null
           page_size?: number
           reddit_links?: boolean
           region?: string
           subreddits?: string[]
+          suggest_per_page?: number
+          suggest_separate?: boolean
           timezone?: string
           timezone_auto?: boolean
           trending?: boolean
@@ -677,6 +701,31 @@ export type Database = {
         }
         Relationships: []
       }
+      usage_sessions: {
+        Row: {
+          id: number
+          last_at: string
+          seconds: number
+          started_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: never
+          last_at?: string
+          seconds?: number
+          started_at?: string
+          user_id: string
+        }
+        Update: {
+          id?: never
+          last_at?: string
+          seconds?: number
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_topics: {
         Row: {
           topic_id: string
@@ -731,6 +780,7 @@ export type Database = {
           reason: string
           rss_short: boolean
           source_id: string
+          title: string
         }[]
       }
       hit_rate_limit: {

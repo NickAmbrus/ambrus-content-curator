@@ -38,7 +38,7 @@ export function InstallHelp() {
     };
   }, []);
 
-  if (platform === "installed") return <p className="text-sm">The app is installed on this device.</p>;
+  if (platform === "installed") return <p className="text-sm">You are using the installed app.</p>;
 
   const installButton = prompt ? (
     <Button
@@ -77,13 +77,21 @@ export function InstallHelp() {
             This part is for your phone. Open <span className="font-medium">{host || "this site"}</span> in your phone&apos;s
             browser, sign in with the same email, and the phone shows its own steps here.
           </p>
-          {installButton ? (
-            <details className="mt-2">
-              <summary className="min-h-11 cursor-pointer py-2 text-muted">Install on this computer instead</summary>
-              <p className="mb-3 text-muted">Your browser adds Curator as its own window, next to your other apps.</p>
-              {installButton}
-            </details>
-          ) : null}
+          <details className="mt-2">
+            <summary className="min-h-11 cursor-pointer py-2 text-muted">Install on this computer instead</summary>
+            {installButton ? (
+              <>
+                <p className="mb-3 text-muted">Your browser adds Curator as its own window, next to your other apps.</p>
+                {installButton}
+              </>
+            ) : (
+              <ol className="list-decimal space-y-1 pl-5 text-muted">
+                <li>Use Chrome, Edge or Brave.</li>
+                <li>Open the browser menu (three dots or lines at the top right).</li>
+                <li>Choose &quot;Install Curator&quot;, or &quot;Save and share&quot; and then &quot;Install page as app&quot;.</li>
+              </ol>
+            )}
+          </details>
         </>
       )}
     </div>

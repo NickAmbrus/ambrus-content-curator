@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { PLAYER_HOST, PLAYER_VARS, watchUrl } from "@/adapters/youtube";
-import { LinkButton } from "@/components/ui";
+import { Button, LinkButton } from "@/components/ui";
 import type { Chapter } from "@/core/types";
 import { formatDuration } from "@/lib/format";
 
@@ -15,6 +15,8 @@ interface YTPlayer {
   mute(): void;
   unMute(): void;
   isMuted(): boolean;
+  setVolume(volume: number): void;
+  getVolume(): number;
   getCurrentTime(): number;
   getDuration(): number;
   setPlaybackRate(rate: number): void;
@@ -81,6 +83,18 @@ const ERRORS: Record<number, string> = {
 const RATES = [1, 1.25, 1.5, 1.75, 2];
 const RATE_KEY = "curator.speed";
 
+const VOLUME_KEY = "curator.volume";
+function storedVolume(): number | null {
+  try {
+    const raw = window.localStorage.getItem(VOLUME_KEY);
+    if (raw == null) return null;
+    const v = Number(raw);
+    return Number.isFinite(v) && v >= 0 && v <= 100 ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 function storedRate(): number {
   try {
     const r = Number(window.localStorage.getItem(RATE_KEY));
@@ -89,27 +103,6 @@ function storedRate(): number {
     return 1;
   }
 }
-
-/* Icons for the control bar. Drawn here so the app loads no icon library. */
-const ICONS = {
-  play: "M8 5.1v13.8a.6.6 0 0 0 .9.5l11-6.9a.6.6 0 0 0 0-1L8.9 4.6a.6.6 0 0 0-.9.5Z",
-  pause: "M6.5 5h3.2c.3 0 .5.2.5.5v13c0 .3-.2.5-.5.5H6.5a.5.5 0 0 1-.5-.5v-13c0-.3.2-.5.5-.5Zm7.8 0h3.2c.3 0 .5.2.5.5v13c0 .3-.2.5-.5.5h-3.2a.5.5 0 0 1-.5-.5v-13c0-.3.2-.5.5-.5Z",
-  replay: "M12 5V2.2a.4.4 0 0 0-.7-.3L7.2 5.6a.5.5 0 0 0 0 .8l4.1 3.7a.4.4 0 0 0 .7-.3V7a6 6 0 1 1-6 6.4.9.9 0 0 0-1-.9c-.6 0-1 .5-1 1A8 8 0 1 0 12 5Z",
-  sound: "M3.5 9.5h3.2l4.6-4.1a.5.5 0 0 1 .8.4v12.4a.5.5 0 0 1-.8.4l-4.6-4.1H3.5a.5.5 0 0 1-.5-.5v-4c0-.3.2-.5.5-.5Zm11.6-1.7c1.6.8 2.7 2.4 2.7 4.2s-1.1 3.4-2.7 4.2V7.8Zm0-3.5a8 8 0 0 1 0 15.4v-2.1a6 6 0 0 0 0-11.2V4.3Z",
-  muted: "M3.5 9.5h3.2l4.6-4.1a.5.5 0 0 1 .8.4v12.4a.5.5 0 0 1-.8.4l-4.6-4.1H3.5a.5.5 0 0 1-.5-.5v-4c0-.3.2-.5.5-.5Zm17.2-.3-1.4-1.4L17 10.1l-2.3-2.3-1.4 1.4 2.3 2.3-2.3 2.3 1.4 1.4 2.3-2.3 2.3 2.3 1.4-1.4-2.3-2.3 2.3-2.3Z",
-  full: "M5 5h5.5v2H7v3.5H5V5Zm8.5 0H19v5.5h-2V7h-3.5V5ZM5 13.5h2V17h3.5v2H5v-5.5Zm12 0h2V19h-5.5v-2H17v-3.5Z",
-} as const;
-
-function Icon({ name, flip = false }: { name: keyof typeof ICONS; flip?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6" style={flip ? { transform: "scaleX(-1)" } : undefined}>
-      <path d={ICONS[name]} fill="currentColor" />
-    </svg>
-  );
-}
-
-const barButton =
-  "inline-flex h-11 min-w-11 items-center justify-center rounded-lg px-2 text-white hover:bg-white/15 disabled:opacity-40 disabled:pointer-events-none";
 
 /**
  * YouTube's own player with the app's controls underneath it.
@@ -120,9 +113,10 @@ const barButton =
  *  - when a video ends the player returns to its start picture and the app shows its own
  *    end card below the player, with no suggestions
  *
- * The control bar follows the layout people know from YouTube's own player: play, skip,
- * sound and the time on the left, full screen on the right. Speed is one press: every
- * speed has its own button. Chapters, when the video has them, are listed at the bottom.
+ * The controls are plain labelled buttons under the video. Speed is one press: every
+ * speed has its own button. Full screen shows the video with the same controls under
+ * it, so there is always a button that leaves full screen again. Chapters, when the
+ * video has them, are listed at the bottom.
  */
 export function Player({
   videoId,
@@ -140,6 +134,7 @@ export function Player({
   /** Shown between the controls and the chapter list: the title and the way back. */
   children?: ReactNode;
 }) {
+  const shell = useRef<HTMLDivElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
   const [status, setStatus] = useState<Status>("loading");
@@ -148,6 +143,9 @@ export function Player({
   const [duration, setDuration] = useState(0);
   const [dragging, setDragging] = useState<number | null>(null);
   const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(100);
+  const [isFull, setIsFull] = useState(false);
+  const [fill, setFill] = useState(false);
   const [rate, setRate] = useState(1);
   const [tapHint, setTapHint] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
@@ -180,6 +178,9 @@ export function Player({
               p.getIframe().setAttribute("title", title);
               setDuration(p.getDuration() || 0);
               setMuted(p.isMuted());
+              const loud = storedVolume();
+              if (loud != null) p.setVolume(loud);
+              setVolume(loud ?? p.getVolume() ?? 100);
               const wanted = storedRate();
               setRate(wanted);
               if (wanted !== 1) p.setPlaybackRate(wanted);
@@ -275,10 +276,60 @@ export function Player({
     }
   }, []);
 
-  const fullscreen = useCallback(() => {
-    const frame = player.current?.getIframe();
-    frame?.requestFullscreen?.().catch(() => {});
+  const changeVolume = useCallback((v: number) => {
+    const p = player.current;
+    setVolume(v);
+    if (!p) return;
+    p.setVolume(v);
+    if (v > 0 && p.isMuted()) {
+      p.unMute();
+      setMuted(false);
+    }
+    try {
+      window.localStorage.setItem(VOLUME_KEY, String(v));
+    } catch {
+      /* private browsing: the choice lasts for this video only */
+    }
   }, []);
+
+  // Full screen holds the video and the controls together, so the way out is always on screen.
+  // Where the browser refuses real full screen (iPhones, some embedded browsers), the player
+  // fills the window instead. Both look the same and both leave through the same button.
+  useEffect(() => {
+    const onChange = () => setIsFull(document.fullscreenElement != null && document.fullscreenElement === shell.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  useEffect(() => {
+    if (!fill) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFill(false);
+    };
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = before;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [fill]);
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+      return;
+    }
+    if (fill) {
+      setFill(false);
+      return;
+    }
+    const el = shell.current;
+    if (!el?.requestFullscreen) {
+      setFill(true);
+      return;
+    }
+    el.requestFullscreen().catch(() => setFill(true));
+  }, [fill]);
+  const big = isFull || fill;
 
   const chooseRate = useCallback((r: number) => {
     setRate(r);
@@ -312,109 +363,113 @@ export function Player({
 
   return (
     <div>
-      {/* The player. Nothing may be positioned over this box. */}
-      <div
-        ref={holder}
-        className={`aspect-video min-h-[200px] w-full min-w-[200px] overflow-hidden bg-black [&>iframe]:h-full [&>iframe]:w-full ${
-          status === "error" ? "rounded-xl" : "rounded-t-xl"
-        }`}
-      />
+      <div ref={shell} className={big ? "fixed inset-0 z-50 flex flex-col bg-bg" : ""}>
+        {/* The player. Nothing may be positioned over this box. */}
+        <div
+          ref={holder}
+          className={`min-h-[200px] w-full min-w-[200px] overflow-hidden bg-black [&>iframe]:h-full [&>iframe]:w-full ${
+            big ? "min-h-0 flex-1" : "aspect-video rounded-xl"
+          }`}
+        />
 
-      {status === "error" ? (
-        <div className="mt-4 rounded-xl border border-line bg-surface p-4">
-          <p className="font-medium">{error}</p>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <LinkButton href={watchUrl(videoId)} variant="secondary">
-              Open on YouTube
-            </LinkButton>
-            <LinkButton href={backHref} variant="quiet">
-              {backLabel}
-            </LinkButton>
+        {status === "error" ? (
+          <div className="mt-4 rounded-xl border border-line bg-surface p-4">
+            <p className="font-medium">{error}</p>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <LinkButton href={watchUrl(videoId)} variant="secondary">
+                Open on YouTube
+              </LinkButton>
+              <LinkButton href={backHref} variant="quiet">
+                {backLabel}
+              </LinkButton>
+            </div>
           </div>
-        </div>
-      ) : (
-        <div className="rounded-b-xl bg-[#0f0f0f] px-2 pb-1 text-white sm:px-3" aria-label="Video controls" role="group">
-          <input
-            type="range"
-            aria-label="Position in the video"
-            min={0}
-            max={Math.max(1, Math.floor(duration))}
-            step={1}
-            value={Math.min(Math.floor(shown), Math.max(1, Math.floor(duration)))}
-            disabled={!controlsReady || duration === 0}
-            onChange={(e) => setDragging(Number(e.target.value))}
-            onPointerUp={commitDrag}
-            onKeyUp={commitDrag}
-            onBlur={commitDrag}
-            className="player-range block h-8 w-full"
-            style={{ "--played": `${duration > 0 ? Math.min(100, (shown / duration) * 100) : 0}%` } as CSSProperties}
-          />
-          <div className="flex flex-wrap items-center gap-x-1 gap-y-0">
-            <button
-              type="button"
-              onClick={isPlaying ? pause : play}
-              disabled={!controlsReady}
-              aria-label={isPlaying ? "Pause" : status === "ended" ? "Watch again" : "Play"}
-              className={barButton}
-            >
-              {status === "loading" ? (
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 animate-spin">
-                  <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="3" />
-                  <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                </svg>
-              ) : (
-                <Icon name={isPlaying ? "pause" : status === "ended" ? "replay" : "play"} />
-              )}
-            </button>
-            <button type="button" onClick={() => seekBy(-10)} disabled={!controlsReady} aria-label="Back 10 seconds" className={barButton}>
-              <Icon name="replay" />
-              <span className="ml-0.5 text-xs font-semibold">10</span>
-            </button>
-            <button type="button" onClick={() => seekBy(10)} disabled={!controlsReady} aria-label="Forward 10 seconds" className={barButton}>
-              <span className="mr-0.5 text-xs font-semibold">10</span>
-              <Icon name="replay" flip />
-            </button>
-            <button
-              type="button"
-              onClick={toggleMute}
-              disabled={!controlsReady}
-              aria-pressed={muted}
-              aria-label={muted ? "Turn sound on" : "Mute"}
-              className={barButton}
-            >
-              <Icon name={muted ? "muted" : "sound"} />
-            </button>
-            <span className="px-2 font-mono text-sm tabular-nums text-white/90">
-              {formatDuration(shown) ?? "0:00"} <span className="text-white/50">/</span> {formatDuration(duration) ?? "0:00"}
-            </span>
-
-            <span className="ml-auto flex items-center gap-1">
-              <span className="flex items-center gap-0.5" role="group" aria-label="Playback speed">
-                {RATES.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => chooseRate(r)}
-                    disabled={!controlsReady}
-                    aria-pressed={rate === r}
-                    aria-label={`Speed ${r} times`}
-                    className={`inline-flex h-9 min-w-10 items-center justify-center rounded-md px-1.5 text-sm font-medium tabular-nums disabled:opacity-40 ${
-                      rate === r ? "bg-white text-black" : "text-white/80 hover:bg-white/15"
-                    }`}
-                  >
-                    {r}×
-                  </button>
-                ))}
+        ) : (
+          <div className={big ? "shrink-0 px-4 pb-3 pt-1" : "mt-3"} aria-label="Video controls" role="group">
+            <div className="flex items-center gap-3">
+              <span className="w-12 shrink-0 text-right font-mono text-sm tabular-nums text-muted">
+                {formatDuration(shown) ?? "0:00"}
               </span>
+              <input
+                type="range"
+                aria-label="Position in the video"
+                min={0}
+                max={Math.max(1, Math.floor(duration))}
+                step={1}
+                value={Math.min(Math.floor(shown), Math.max(1, Math.floor(duration)))}
+                disabled={!controlsReady || duration === 0}
+                onChange={(e) => setDragging(Number(e.target.value))}
+                onPointerUp={commitDrag}
+                onKeyUp={commitDrag}
+                onBlur={commitDrag}
+                className="h-12 min-w-0 flex-1 accent-[var(--accent)]"
+              />
+              <span className="w-12 shrink-0 font-mono text-sm tabular-nums text-muted">
+                {formatDuration(duration) ?? "0:00"}
+              </span>
+            </div>
+
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              {isPlaying ? (
+                <Button onClick={pause} disabled={!controlsReady} className="min-w-28">
+                  Pause
+                </Button>
+              ) : (
+                <Button onClick={play} disabled={!controlsReady} className="min-w-28">
+                  {status === "loading" ? "Loading" : status === "ended" ? "Watch again" : "Play"}
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => seekBy(-10)} disabled={!controlsReady} aria-label="Back 10 seconds">
+                −10s
+              </Button>
+              <Button variant="secondary" onClick={() => seekBy(10)} disabled={!controlsReady} aria-label="Forward 10 seconds">
+                +10s
+              </Button>
+              <Button variant="secondary" onClick={toggleMute} disabled={!controlsReady} aria-pressed={muted}>
+                {muted ? "Unmute" : "Mute"}
+              </Button>
+              <label className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm">
+                <span className="text-muted">Volume</span>
+                <input
+                  type="range"
+                  aria-label="Volume"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={muted ? 0 : volume}
+                  disabled={!controlsReady}
+                  onChange={(e) => changeVolume(Number(e.target.value))}
+                  className="h-8 w-24 accent-[var(--accent)]"
+                />
+              </label>
               {canFullscreen ? (
-                <button type="button" onClick={fullscreen} disabled={!controlsReady} aria-label="Full screen" className={barButton}>
-                  <Icon name="full" />
-                </button>
+                <Button variant="secondary" onClick={toggleFullscreen} disabled={!controlsReady}>
+                  {big ? "Exit full screen" : "Full screen"}
+                </Button>
               ) : null}
-            </span>
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Playback speed">
+              <span className="text-sm text-muted">Speed</span>
+              {RATES.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => chooseRate(r)}
+                  disabled={!controlsReady}
+                  aria-pressed={rate === r}
+                  aria-label={`Speed ${r} times`}
+                  className={`inline-flex min-h-11 min-w-14 items-center justify-center rounded-xl border px-3 text-sm font-medium tabular-nums disabled:opacity-50 ${
+                    rate === r ? "border-accent bg-accent text-white" : "border-line bg-surface hover:bg-surface-2"
+                  }`}
+                >
+                  {r}×
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {tapHint && !isPlaying && status !== "error" ? (
         <p className="mt-3 text-sm text-muted" role="status">

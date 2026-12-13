@@ -14,7 +14,7 @@ A scheduled, algorithm-free digest of the YouTube channels you choose. It arrive
 - A digest is a frozen list split into short pages. The last page says "You're done". There is no infinite scroll and nothing loads by itself.
 - Videos play in YouTube's own embedded player with the app's control bar underneath: one-press speed buttons, and the video's chapters when its description lists them. Nothing autoplays, and when a video ends the app shows its own end card with no suggestions.
 - A small, clearly labelled share of suggestions comes from channels that your channels feature and from topics you pick. One setting turns it off.
-- Optional: a daily time limit, hiding Shorts, and plain Reddit links at the end of a digest.
+- Optional: a daily time limit, hiding Shorts, two goals you write yourself, and Focus Feed, a separate page with one link per subreddit you pick.
 - A digest can be rebuilt on request after you change channels or settings. The daily time limit is unaffected.
 - It installs to a phone's home screen and announces a digest by notification or email.
 - One button deletes your account and all your data.
@@ -182,3 +182,7 @@ That runs the Edge Function tests and needs [Deno](https://deno.com).
 This app uses YouTube API Services. People who use it agree to the [YouTube Terms of Service](https://www.youtube.com/t/terms), and Google's handling of data is described in the [Google Privacy Policy](https://policies.google.com/privacy). If you host a copy, the [YouTube API Services policies](https://developers.google.com/youtube/terms/developer-policies) apply to you. In short: keep the player unmodified and uncovered, refresh or delete YouTube data within 30 days, and publish your own privacy policy.
 
 This is an independent project. It is not affiliated with or endorsed by YouTube, Google or Reddit.
+
+## Optional: a support link
+
+Set `NEXT_PUBLIC_DONATE_URL` to an https address and a quiet "Support this project" link appears in Settings, the site footer and the digest email. Leave it unset and nothing is shown.

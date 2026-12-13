@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
-import type { FeedCardItem, LinkCard } from "@/adapters/types";
+import type { FeedCardItem } from "@/adapters/types";
 import type { PageInfo } from "@/core/paging";
 import { Card, LinkButton } from "@/components/ui";
-import { plural } from "@/lib/format";
 import { VideoCard } from "./VideoCard";
 
 /**
  * One page of a digest. There is no scrolling into more content: the reader
  * presses a button to see the next page, and the last page ends the digest.
+ *
+ * When today's time is used up the page shows what it has and nothing about
+ * the rest: no page count, no next page, only when the next digest arrives.
  */
 export function FeedView({
   items,
@@ -16,10 +18,12 @@ export function FeedView({
   now,
   hrefForPage,
   topicLabels,
+  summary,
   doneNote,
   doneAction,
-  linkCards,
   emptyNote,
+  timeUp,
+  tabs,
 }: {
   items: FeedCardItem[];
   page: PageInfo;
@@ -27,11 +31,16 @@ export function FeedView({
   now: Date;
   hrefForPage: (page: number) => string;
   topicLabels?: Record<string, string>;
-  /** Shown on the finish card, for example when the next digest arrives. */
+  /** The line above the list. Defaults to "Page 1 of 3". */
+  summary?: ReactNode;
+  /** Shown on the end card, for example when the next digest arrives. */
   doneNote?: ReactNode;
   doneAction?: ReactNode;
-  linkCards?: LinkCard[];
   emptyNote?: ReactNode;
+  /** Set when today's minutes are used up. The text says when the next digest arrives. */
+  timeUp?: { note: ReactNode };
+  /** Shown when the digest keeps its suggestions in their own list. */
+  tabs?: ReactNode;
 }) {
   if (total === 0) {
     return (
@@ -45,9 +54,12 @@ export function FeedView({
 
   return (
     <div>
-      <p className="mb-3 text-sm text-muted" aria-live="polite">
-        Page {page.page} of {page.pageCount} · {plural(total, "video")} in this digest
-      </p>
+      {tabs}
+      {timeUp ? null : (
+        <p className="mb-3 text-sm text-muted" aria-live="polite">
+          {summary ?? `Page ${page.page} of ${page.pageCount}`}
+        </p>
+      )}
 
       <ol className="flex flex-col gap-3">
         {items.map((item) => (
@@ -55,7 +67,13 @@ export function FeedView({
         ))}
       </ol>
 
-      {page.hasNext ? (
+      {timeUp ? (
+        <Card className="mt-8 text-center">
+          <p className="text-xl font-semibold">That&apos;s your time for today</p>
+          <p className="mt-1 text-muted">{timeUp.note}</p>
+          {doneAction ? <div className="mt-4 flex justify-center">{doneAction}</div> : null}
+        </Card>
+      ) : page.hasNext ? (
         <nav className="mt-6 flex flex-col gap-3" aria-label="Pages">
           <LinkButton href={hrefForPage(page.page + 1)} full>
             Next page ({page.page + 1} of {page.pageCount})
@@ -68,31 +86,9 @@ export function FeedView({
         </nav>
       ) : (
         <>
-          {linkCards && linkCards.length > 0 ? (
-            <section className="mt-8">
-              <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-muted">Reddit</h2>
-              <ul className="flex flex-col gap-2">
-                {linkCards.map((l) => (
-                  <li key={l.href}>
-                    <a
-                      href={l.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-2 hover:bg-surface-2"
-                    >
-                      <span className="font-medium">{l.label}</span>
-                      <span className="text-sm text-muted">{l.hint}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
           <Card className="mt-8 text-center">
-            <p className="text-xl font-semibold">You&apos;re done</p>
-            <p className="mt-1 text-muted">That was everything in this digest.</p>
-            {doneNote ? <p className="mt-3 text-sm text-muted">{doneNote}</p> : null}
+            <p className="text-xl font-semibold">The end</p>
+            {doneNote ? <p className="mt-1 text-muted">{doneNote}</p> : null}
             {doneAction ? <div className="mt-4 flex justify-center">{doneAction}</div> : null}
           </Card>
           {page.hasPrev ? (
@@ -105,9 +101,8 @@ export function FeedView({
         </>
       )}
 
-      <p className="mt-8 text-center text-xs text-muted">
-        Videos are provided by YouTube and play in YouTube&apos;s own player.
-      </p>
+      {/* YouTube's rules for apps ask that pages showing its videos name YouTube as the source. */}
+      <p className="mt-8 text-center text-xs text-muted">Videos from YouTube.</p>
     </div>
   );
 }

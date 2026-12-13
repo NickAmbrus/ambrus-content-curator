@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { refreshDigest } from "@/app/(app)/actions";
+import { FeedControls } from "@/components/app/FeedControls";
 import { Card, LinkButton, Notice, PageShell, PageTitle, SectionTitle } from "@/components/ui";
 import { LinkSpinner, SubmitButton } from "@/components/ui/pending";
 import { formatMinutes } from "@/core/budget";
-import { pageCount } from "@/core/paging";
 import { localDateString, nextDue } from "@/core/schedule";
 import { getBudget } from "@/lib/digest";
-import { describeWhen, feedLabel } from "@/lib/feeds";
+import { FEED_COLUMNS, describeWhen, feedLabel } from "@/lib/feeds";
 import { plural } from "@/lib/format";
 import { createClient, requireOnboarded } from "@/lib/supabase/server";
 
@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   nothing_new: "Nothing new fits your settings right now.",
   no_channels: "Add at least one channel in Settings first.",
   slow_down: "Please wait a few minutes and try again.",
+  save: "That could not be saved. Please try again.",
 };
 
 export default async function HomePage({
@@ -35,7 +36,7 @@ export default async function HomePage({
   const [{ data: feeds }, { data: schedules }, { count: followCount }, budget] = await Promise.all([
     supabase
       .from("feeds")
-      .select("id, local_date, slot_time, page_size, item_count, created_at")
+      .select(FEED_COLUMNS)
       .eq("user_id", user.id)
       .gte("created_at", since)
       .order("created_at", { ascending: false })
@@ -93,12 +94,18 @@ export default async function HomePage({
         </p>
       ) : null}
 
+      {followCount ? (
+        <Card className="mb-3">
+          <FeedControls profile={profile} hasChannels />
+        </Card>
+      ) : null}
+
       {latest ? (
         <Card>
           <p className="text-sm text-muted">Latest digest</p>
           <p className="mt-1 text-xl font-semibold">{feedLabel(latest, today)}</p>
           <p className="mt-1 text-muted">
-            {plural(latest.item_count, "video")} on {plural(pageCount(latest.item_count, latest.page_size), "page")}
+            {plural(latest.item_count + latest.extra_count, "video")} on {plural(latest.page_count, "page")}
             {opened.get(latest.id) ? ` · ${opened.get(latest.id)} opened` : ""}
           </p>
           <div className="mt-4">
@@ -128,9 +135,7 @@ export default async function HomePage({
           <SubmitButton variant="secondary" full pendingLabel="Building" progress={{ label: "Building your digest", seconds: 8 }}>
             {latest && latest.local_date === today ? "Refresh today's digest" : "Build a digest now"}
           </SubmitButton>
-          <p className="mt-2 text-sm text-muted">
-            Uses your channels and settings as they are now. Today&apos;s time limit stays as it is.
-          </p>
+          <p className="mt-2 text-sm text-muted">Uses your channels and settings as they are now.</p>
         </form>
       ) : null}
 
@@ -149,7 +154,7 @@ export default async function HomePage({
                     {feedLabel(f, today)}
                   </span>
                   <span className="text-sm text-muted">
-                    {plural(f.item_count, "video")}
+                    {plural(f.item_count + f.extra_count, "video")}
                     {opened.get(f.id) ? ` · ${opened.get(f.id)} opened` : ""}
                   </span>
                 </Link>

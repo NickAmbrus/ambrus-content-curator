@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildFeed, type FeedOptions } from "@/core/feed";
+import { MODE_RULES, customRule, describeCustomGoal, goalChoices, parseCustomGoal, resolveRule } from "@/core/modes";
 import type { Candidate, Reason } from "@/core/types";
 
 let n = 0;
@@ -19,7 +20,7 @@ function video(over: Partial<Candidate> & { hoursAgo?: number } = {}): Candidate
     ...rest,
   };
 }
-const base: FeedOptions = { hideShorts: true, maxItems: 18, discovery: "off", trending: false };
+const base: FeedOptions = { hideShorts: true, maxItems: 18, followedPerPage: 6, suggestedPerPage: 0, trending: false };
 
 describe("buildFeed", () => {
   it("orders followed channels newest first", () => {
@@ -40,6 +41,7 @@ describe("buildFeed", () => {
     const items = Array.from({ length: 40 }, () => video());
     expect(buildFeed(items, { ...base, maxItems: 7 })).toHaveLength(7);
     expect(buildFeed(items, { ...base, maxItems: 0 })).toHaveLength(0);
+    expect(buildFeed(items, { ...base, maxItems: null })).toHaveLength(40);
   });
 
   it("hides Shorts when asked, using the final verdict or the feed hint", () => {
@@ -86,60 +88,72 @@ describe("buildFeed", () => {
     expect(buildFeed([f, s, t, tr], base).map((e) => e.reason)).toEqual(["following"]);
   });
 
-  it("keeps suggestions within the chosen share", () => {
-    const following = Array.from({ length: 30 }, () => video());
-    const extras = Array.from({ length: 30 }, (_, i) => video({ reason: i % 2 ? "similar" : "topic:science" }));
-    const low = buildFeed([...following, ...extras], { ...base, maxItems: 20, discovery: "low" });
-    const medium = buildFeed([...following, ...extras], { ...base, maxItems: 20, discovery: "medium" });
-    const count = (out: typeof low) => out.filter((e) => e.reason !== "following").length;
-    expect(low).toHaveLength(20);
-    expect(count(low)).toBe(3);
-    expect(count(medium)).toBe(6);
+  it("puts a fixed number of suggestions after the followed videos on every page", () => {
+    const following = Array.from({ length: 8 }, () => video());
+    const extras = Array.from({ length: 10 }, (_, i) => video({ reason: i % 2 ? "similar" : "topic:science" }));
+    const out = buildFeed([...following, ...extras], { ...base, followedPerPage: 4, suggestedPerPage: 1 });
+    expect(out.map((e) => `${e.page}${e.reason === "following" ? "f" : "s"}`)).toEqual(["1f", "1f", "1f", "1f", "1s", "2f", "2f", "2f", "2f", "2s"]);
   });
 
-  it("never lets suggestions outnumber followed videos on a quiet day", () => {
+  it("gives a single followed video its suggestions too", () => {
     const f = video();
     const extras = Array.from({ length: 30 }, () => video({ reason: "similar" }));
-    const out = buildFeed([f, ...extras], { ...base, maxItems: 20, discovery: "medium", trending: true });
+    const out = buildFeed([f, ...extras], { ...base, followedPerPage: 4, suggestedPerPage: 2 });
+    expect(out.map((e) => e.reason)).toEqual(["following", "similar", "similar"]);
+    expect(out.every((e) => e.page === 1)).toBe(true);
+  });
+
+  it("leaves later pages without suggestions when they run out", () => {
+    const following = Array.from({ length: 9 }, () => video());
+    const one = video({ reason: "similar" });
+    const out = buildFeed([...following, one], { ...base, followedPerPage: 4, suggestedPerPage: 1 });
+    expect(out.filter((e) => e.page === 1)).toHaveLength(5);
+    expect(out.filter((e) => e.page === 2)).toHaveLength(4);
+    expect(out.filter((e) => e.page === 3)).toHaveLength(1);
+  });
+
+  it("takes one suggestion per outside channel", () => {
+    const following = Array.from({ length: 8 }, () => video());
+    const sameChannel = Array.from({ length: 5 }, () => video({ reason: "similar", sourceId: "outside" }));
+    const out = buildFeed([...following, ...sameChannel], { ...base, followedPerPage: 4, suggestedPerPage: 1 });
     expect(out.filter((e) => e.reason !== "following")).toHaveLength(1);
-    expect(out).toHaveLength(2);
-    expect(out[0].reason).toBe("following");
+  });
+
+  it("puts suggestions in their own list when asked, twelve at most", () => {
+    const following = Array.from({ length: 40 }, () => video());
+    const extras = Array.from({ length: 40 }, () => video({ reason: "similar" }));
+    const out = buildFeed([...following, ...extras], { ...base, maxItems: null, followedPerPage: 4, suggestedPerPage: 2, separateSuggestions: true });
+    const own = out.filter((e) => e.page === 0);
+    expect(own).toHaveLength(12);
+    expect(own.every((e) => e.reason === "similar")).toBe(true);
+    expect(out.filter((e) => e.page > 0).every((e) => e.reason === "following")).toBe(true);
+    expect(out.slice(-12)).toEqual(own);
   });
 
   it("builds no digest from suggestions alone", () => {
     const extras = Array.from({ length: 30 }, () => video({ reason: "similar" }));
     const trending = Array.from({ length: 5 }, () => video({ reason: "trending" }));
-    expect(buildFeed([...extras, ...trending], { ...base, discovery: "medium", trending: true })).toEqual([]);
+    expect(buildFeed([...extras, ...trending], { ...base, suggestedPerPage: 2, trending: true })).toEqual([]);
   });
 
   it("includes trending only when switched on", () => {
-    const f = Array.from({ length: 10 }, () => video());
+    const f = Array.from({ length: 4 }, () => video());
     const tr = Array.from({ length: 10 }, () => video({ reason: "trending" }));
-    expect(buildFeed([...f, ...tr], { ...base, maxItems: 10 }).some((e) => e.reason === "trending")).toBe(false);
-    const on = buildFeed([...f, ...tr], { ...base, maxItems: 10, trending: true });
+    expect(buildFeed([...f, ...tr], { ...base, suggestedPerPage: 1 }).some((e) => e.reason === "trending")).toBe(false);
+    const on = buildFeed([...f, ...tr], { ...base, suggestedPerPage: 1, trending: true });
     expect(on.filter((e) => e.reason === "trending")).toHaveLength(1);
   });
 
   it("treats a video as followed when it is both followed and suggested", () => {
     const f = video();
     const dup: Candidate = { ...f, reason: "topic:science" };
-    const out = buildFeed([dup, f], { ...base, discovery: "medium" });
-    expect(out).toEqual([{ id: f.id, reason: "following" }]);
-  });
-
-  it("spreads suggestions between followed videos", () => {
-    const following = Array.from({ length: 12 }, () => video());
-    const extras = Array.from({ length: 5 }, () => video({ reason: "similar" }));
-    const out = buildFeed([...following, ...extras], { ...base, maxItems: 12, discovery: "low" });
-    expect(out[0].reason).toBe("following");
-    const positions = out.map((e, i) => (e.reason === "following" ? -1 : i)).filter((i) => i >= 0);
-    expect(positions.length).toBe(2);
-    expect(positions[1] - positions[0]).toBeGreaterThan(1);
+    const out = buildFeed([dup, f], { ...base, suggestedPerPage: 2 });
+    expect(out).toEqual([{ id: f.id, reason: "following", page: 1 }]);
   });
 });
 
 describe("buildFeed with a feed goal", () => {
-  const opts = (mode: FeedOptions["mode"], over: Partial<FeedOptions> = {}): FeedOptions => ({ ...base, mode, ...over });
+  const opts = (mode: keyof typeof MODE_RULES, over: Partial<FeedOptions> = {}): FeedOptions => ({ ...base, rule: MODE_RULES[mode], ...over });
 
   it("Teach me keeps long videos only and puts education first", () => {
     const vlog = video({ hoursAgo: 1, durationSeconds: 900, categoryId: 22 });
@@ -153,7 +167,7 @@ describe("buildFeed with a feed goal", () => {
     const mine = video({ durationSeconds: 900, categoryId: 27 });
     const science = video({ reason: "similar", durationSeconds: 900, categoryId: 28 });
     const comedy = video({ reason: "similar", durationSeconds: 900, categoryId: 23 });
-    const ids = buildFeed([mine, science, comedy], opts("learn", { discovery: "medium" })).map((e) => e.id);
+    const ids = buildFeed([mine, science, comedy], opts("learn", { suggestedPerPage: 2 })).map((e) => e.id);
     expect(ids).toContain(science.id);
     expect(ids).not.toContain(comedy.id);
   });
@@ -162,14 +176,14 @@ describe("buildFeed with a feed goal", () => {
     const podcast = video({ durationSeconds: 3600 });
     const clip = video({ durationSeconds: 600 });
     const suggested = video({ reason: "similar", durationSeconds: 3600 });
-    expect(buildFeed([podcast, clip, suggested], opts("company", { discovery: "medium" })).map((e) => e.id)).toEqual([podcast.id]);
+    expect(buildFeed([podcast, clip, suggested], opts("company", { suggestedPerPage: 2 })).map((e) => e.id)).toEqual([podcast.id]);
   });
 
   it("Quick scroll shows Shorts only, even when Shorts are hidden elsewhere", () => {
     const short = video({ isShort: true, durationSeconds: 40 });
     const long = video({ durationSeconds: 900 });
     const suggestedShort = video({ reason: "similar", isShort: true, durationSeconds: 30 });
-    const ids = buildFeed([short, long, suggestedShort], opts("scroll", { hideShorts: true, discovery: "medium" })).map((e) => e.id);
+    const ids = buildFeed([short, long, suggestedShort], opts("scroll", { hideShorts: true, suggestedPerPage: 2 })).map((e) => e.id);
     expect(ids).toEqual([short.id]);
   });
 
@@ -182,5 +196,43 @@ describe("buildFeed with a feed goal", () => {
   it("Everything new behaves exactly as before", () => {
     const items = Array.from({ length: 6 }, () => video());
     expect(buildFeed(items, opts("all"))).toEqual(buildFeed(items, base));
+  });
+});
+
+describe("goals the reader writes", () => {
+  const goal = parseCustomGoal({ name: "  Deep  work ", minMinutes: "30", maxMinutes: 10, shorts: "never", firstWords: "Focus, study", skipWords: ["Reaction"], suggestions: "on" })!;
+
+  it("cleans up what was typed", () => {
+    expect(goal).toEqual({ name: "Deep work", minMinutes: 10, maxMinutes: 30, shorts: "never", firstWords: ["focus", "study"], skipWords: ["reaction"], suggestions: true });
+    expect(parseCustomGoal({ name: " " })).toBeNull();
+    expect(parseCustomGoal(null)).toBeNull();
+  });
+
+  it("states the whole rule in words", () => {
+    expect(describeCustomGoal(goal)).toBe('Videos of 10 to 30 minutes. No Shorts. First: titles with "focus", "study". Left out: titles with "reaction". With suggestions.');
+  });
+
+  it("filters by length and words, and puts matching titles first", () => {
+    const rule = customRule(goal);
+    const plain = video({ hoursAgo: 1, durationSeconds: 900, title: "A walk" });
+    const match = video({ hoursAgo: 9, durationSeconds: 900, title: "How I STUDY" });
+    const skipped = video({ hoursAgo: 2, durationSeconds: 900, title: "Reaction to a study" });
+    const long = video({ hoursAgo: 3, durationSeconds: 4000, title: "Focus for hours" });
+    const brief = video({ hoursAgo: 4, durationSeconds: 120, title: "Focus" });
+    expect(buildFeed([plain, match, skipped, long, brief], { ...base, rule }).map((e) => e.id)).toEqual([match.id, plain.id]);
+  });
+
+  it("falls back to everything new when a custom goal was never written", () => {
+    expect(resolveRule("custom2", { custom1: goal })).toBe(MODE_RULES.all);
+    expect(resolveRule("custom1", { custom1: goal }).label).toBe("Deep work");
+    expect(resolveRule("nonsense", {})).toBe(MODE_RULES.all);
+  });
+
+  it("lists every goal, with unwritten custom ones marked", () => {
+    const list = goalChoices({ custom1: goal }, ["scroll"]);
+    expect(list.map((g) => g.mode)).toEqual(["all", "learn", "entertain", "company", "scroll", "custom1", "custom2"]);
+    expect(list.find((g) => g.mode === "custom1")).toMatchObject({ label: "Deep work", ready: true });
+    expect(list.find((g) => g.mode === "custom2")).toMatchObject({ label: "Custom 2", ready: false });
+    expect(list.find((g) => g.mode === "scroll")?.hidden).toBe(true);
   });
 });

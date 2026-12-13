@@ -57,6 +57,10 @@ export function LoginForm({
             cta
           )}
         </Button>
+        <p className="text-sm text-muted">
+          There is no password. Each sign-in uses a new 6-digit code sent to your email. You stay signed in on this device
+          afterwards.
+        </p>
         <button type="button" onClick={() => setManualStep("code")} className="min-h-11 text-sm text-muted underline">
           I already have a code
         </button>
@@ -82,6 +86,9 @@ export function LoginForm({
           className="text-center font-mono text-2xl tracking-[0.3em]"
         />
       </Field>
+      <p className="text-sm text-muted">
+        The email arrives within a minute. If it is not in your inbox, look under Promotions and Spam.
+      </p>
       <Button type="submit" disabled={verifying} full>
         {verifying ? (
           <>
@@ -93,7 +100,7 @@ export function LoginForm({
         )}
       </Button>
       <button type="button" onClick={() => setManualStep("email")} className="min-h-11 text-sm text-muted underline">
-        Send a new code
+        Back: send a new code
       </button>
     </form>
   );

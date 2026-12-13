@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
-import { addSubreddits, deleteAccount, removeSubreddit } from "@/app/(app)/actions";
+import Link from "next/link";
+import { clearCustomGoal, deleteAccount, saveCustomGoal } from "@/app/(app)/actions";
 import { signOut } from "@/app/login/actions";
 import { InstallHelp } from "@/components/app/InstallHelp";
 import { PushControls } from "@/components/app/PushControls";
 import { ChannelsSection, ScheduleSection } from "@/components/app/sections";
 import { SETTINGS_FORM, SettingsSaveBar } from "@/components/app/SettingsSaveBar";
 import { TimezoneSelect } from "@/components/app/TimezoneSelect";
-import { Card, Field, Input, Notice, PageShell, PageTitle, Select, ToggleRow } from "@/components/ui";
+import { Card, Field, Input, LinkButton, Notice, PageShell, PageTitle, Select, ToggleRow } from "@/components/ui";
 import { RowSubmit, SubmitButton } from "@/components/ui/pending";
-import { FEED_MODES, MODE_RULES, isFeedMode } from "@/core/modes";
+import { CUSTOM_LABEL, goalChoices, isCustomMode, isFeedMode, readCustomGoals } from "@/core/modes";
+import { DONATE_URL } from "@/lib/env";
 import { createAdminClient, createClient, requireOnboarded } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -16,14 +18,14 @@ export const metadata: Metadata = { title: "Settings" };
 const OK: Record<string, string> = {
   removed: "Removed.",
   time_added: "Digest time added.",
-  subreddit_added: "Added.",
+  goal_saved: "Goal saved.",
 };
 const ERR: Record<string, string> = {
   time: "Please choose a time.",
   days: "Choose at least one day.",
   duplicate: "You already have a digest at that time.",
   max_times: "You can have up to 3 digest times.",
-  subreddit: "That does not look like a subreddit. Type it like r/science.",
+  goal_name: "Give the goal a name.",
   save: "That could not be saved. Please try again.",
   delete: "The account could not be deleted. Please try again.",
 };
@@ -61,6 +63,9 @@ export default async function SettingsPage({
   const trendingAvailable = trendingConfig?.value === true;
   const flash = typeof sp.ok === "string" ? OK[sp.ok] : typeof sp.err === "string" ? ERR[sp.err] : undefined;
   const mode = isFeedMode(profile.feed_mode) ? profile.feed_mode : "all";
+  const goals = goalChoices(profile.custom_modes, profile.hidden_modes);
+  const editing = typeof sp.edit === "string" && isCustomMode(sp.edit) ? sp.edit : null;
+  const editGoal = editing ? readCustomGoals(profile.custom_modes)[editing] : undefined;
   const F = SETTINGS_FORM;
 
   return (
@@ -81,21 +86,58 @@ export default async function SettingsPage({
       </Section>
 
       <div key={stamp}>
-        <Section id="goal" title="What this feed is for" intro="Pick one. Each choice is a fixed rule, written out in full.">
+        <Section id="goal" title="What this feed is for" intro="Pick one. Each choice is a fixed rule, written out in full. You can also switch it above your digests.">
           <div className="flex flex-col gap-2" role="radiogroup" aria-label="What this feed is for">
-            {FEED_MODES.map((m) => (
-              <label
-                key={m}
-                className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 has-[:checked]:border-accent has-[:checked]:bg-surface-2"
-              >
-                <input type="radio" name="feed_mode" value={m} form={F} defaultChecked={mode === m} className="mt-1 size-5 shrink-0 accent-[var(--accent)]" />
-                <span>
-                  <span className="block font-medium">{MODE_RULES[m].label}</span>
-                  <span className="block text-sm text-muted">{MODE_RULES[m].description}</span>
-                </span>
-              </label>
-            ))}
+            {goals.map((g) =>
+              g.ready ? (
+                <div
+                  key={g.mode}
+                  className="flex items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 has-[:checked]:border-accent has-[:checked]:bg-surface-2"
+                >
+                  <label className="flex min-h-12 flex-1 cursor-pointer items-start gap-3">
+                    <input type="radio" name="feed_mode" value={g.mode} form={F} defaultChecked={mode === g.mode} className="mt-1 size-5 shrink-0 accent-[var(--accent)]" />
+                    <span>
+                      <span className="block font-medium">{g.label}</span>
+                      <span className="block text-sm text-muted">{g.description}</span>
+                    </span>
+                  </label>
+                  {isCustomMode(g.mode) ? (
+                    <Link href={`/settings?edit=${g.mode}#edit-goal`} className="inline-flex min-h-11 shrink-0 items-center px-2 text-sm text-muted underline">
+                      Edit
+                    </Link>
+                  ) : null}
+                </div>
+              ) : (
+                <Link
+                  key={g.mode}
+                  href={`/settings?edit=${g.mode}#edit-goal`}
+                  className="flex min-h-12 items-start gap-3 rounded-xl border border-dashed border-line px-4 py-3 text-muted hover:bg-surface-2"
+                >
+                  <span className="mt-1 size-5 shrink-0 rounded-full border border-line" aria-hidden="true" />
+                  <span>
+                    <span className="block font-medium">{g.label}</span>
+                    <span className="block text-sm">Not set up yet. Press to write your own rule.</span>
+                  </span>
+                </Link>
+              ),
+            )}
           </div>
+
+          <details className="mt-4 rounded-xl border border-line">
+            <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">Goals shown above your digests</summary>
+            <div className="flex flex-wrap gap-2 border-t border-line p-4">
+              <input type="hidden" name="shown_modes_present" value="1" form={F} />
+              {goals
+                .filter((g) => g.ready)
+                .map((g) => (
+                  <label key={g.mode} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3">
+                    <input type="checkbox" name="shown_modes" value={g.mode} form={F} defaultChecked={!g.hidden} className="size-4 accent-[var(--accent)]" />
+                    <span className="text-sm">{g.label}</span>
+                  </label>
+                ))}
+              <p className="w-full text-sm text-muted">Untick a goal to hide it there. The goal in use always stays.</p>
+            </div>
+          </details>
         </Section>
 
         <Section id="reading" title="Limits">
@@ -125,11 +167,11 @@ export default async function SettingsPage({
                   <input type="hidden" name="hide_shorts_present" value="1" form={F} />
                   <ToggleRow name="hide_shorts" form={F} defaultChecked={profile.hide_shorts} label="Hide Shorts" hint="Leaves YouTube Shorts out of your digests." />
                 </div>
-                <Field label="Videos per page" hint="Between 3 and 12.">
-                  <Input type="number" name="page_size" form={F} min={3} max={12} required inputMode="numeric" defaultValue={profile.page_size} className="max-w-40" />
+                <Field label="Videos from your channels per page" hint="Between 1 and 12. One page holds 12 videos at most, suggestions included.">
+                  <Input type="number" name="page_size" form={F} min={1} max={12} required inputMode="numeric" defaultValue={profile.page_size} className="max-w-40" />
                 </Field>
-                <Field label="Most videos in one digest" hint="Between 3 and 60. Anything beyond this is left out.">
-                  <Input type="number" name="max_items" form={F} min={3} max={60} required inputMode="numeric" defaultValue={profile.max_items} className="max-w-40" />
+                <Field label="Most videos in one digest (optional)" hint="Leave empty for no limit. One channel gets 3 videos per digest at most, and the rest come next time.">
+                  <Input type="number" name="max_items" form={F} min={1} max={200} inputMode="numeric" placeholder="No limit" defaultValue={profile.max_items ?? ""} className="max-w-40" />
                 </Field>
               </div>
             </details>
@@ -139,16 +181,25 @@ export default async function SettingsPage({
         <Section
           id="discovery"
           title="Suggestions"
-          intro="A small share of each digest can come from channels you do not follow yet. Each of those cards says why it is there."
+          intro="Videos from channels you do not follow yet. Each of those cards says why it is there."
         >
           <div className="flex flex-col gap-4">
-            <Field label="How many suggestions">
-              <Select name="discovery" form={F} defaultValue={profile.discovery}>
-                <option value="off">None</option>
-                <option value="low">A few (up to 15% of a digest)</option>
-                <option value="medium">Some (up to 30% of a digest)</option>
+            <Field label="Suggested videos per page" hint="They come after the videos from your channels. You can also switch this above your digests.">
+              <Select name="suggest_per_page" form={F} defaultValue={String(profile.suggest_per_page)} className="max-w-40">
+                {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                  <option key={n} value={n}>
+                    {n === 0 ? "None" : n}
+                  </option>
+                ))}
               </Select>
             </Field>
+            <ToggleRow
+              name="suggest_separate"
+              form={F}
+              defaultChecked={profile.suggest_separate}
+              label="Keep suggestions in their own list"
+              hint="The pages then hold your channels only, and a digest gets a second tab called Suggested, with 12 videos at most."
+            />
             <details className="rounded-xl border border-line p-4">
               <summary className="cursor-pointer font-medium">Topics ({chosen.size} chosen, up to 6)</summary>
               <p className="mt-2 text-sm text-muted">
@@ -172,7 +223,7 @@ export default async function SettingsPage({
                   form={F}
                   defaultChecked={profile.trending}
                   label="Include what is popular in my country"
-                  hint="Adds up to 10% of a digest from YouTube's popular chart."
+                  hint="YouTube's popular chart becomes one more source of suggestions."
                 />
                 <Field label="Country code" hint="Two letters, for example US, GB, DE or HU.">
                   <Input name="region" form={F} maxLength={2} defaultValue={profile.region} className="max-w-40 uppercase" />
@@ -195,40 +246,63 @@ export default async function SettingsPage({
         </Section>
       </div>
 
-      <Section
-        id="reddit"
-        title="Reddit links"
-        intro="The end of each digest shows a link to today's top posts of each subreddit you list. The app itself never contacts Reddit, so the posts open on Reddit."
-      >
-        <div className="flex flex-col gap-5">
-          {profile.subreddits.length < 10 ? (
-            <form action={addSubreddits} className="flex flex-col gap-3">
-              <Field label="Add subreddits" hint="For example r/science. Several at once work too, separated by spaces.">
-                <Input name="subreddits" required placeholder="r/science" autoCapitalize="none" autoCorrect="off" />
+      {editing ? (
+        <Section
+          id="edit-goal"
+          title={editGoal ? `Edit "${editGoal.name}"` : `Write ${CUSTOM_LABEL[editing]}`}
+          intro="Your own rule. It is applied exactly as written here, to the videos of your channels."
+        >
+          <form action={saveCustomGoal} className="flex flex-col gap-4">
+            <input type="hidden" name="slot" value={editing} />
+            <Field label="Name" hint="Shown on the button, for example Lunch or Deep work.">
+              <Input name="name" required maxLength={24} defaultValue={editGoal?.name ?? ""} className="max-w-64" />
+            </Field>
+            <div className="flex flex-wrap gap-4">
+              <Field label="Shortest video, in minutes (optional)">
+                <Input type="number" name="min_minutes" min={1} max={600} inputMode="numeric" placeholder="Any" defaultValue={editGoal?.minMinutes ?? ""} className="max-w-40" />
               </Field>
-              <SubmitButton variant="secondary" pendingLabel="Adding">
-                Add subreddits
-              </SubmitButton>
+              <Field label="Longest video, in minutes (optional)">
+                <Input type="number" name="max_minutes" min={1} max={600} inputMode="numeric" placeholder="Any" defaultValue={editGoal?.maxMinutes ?? ""} className="max-w-40" />
+              </Field>
+            </div>
+            <Field label="Shorts">
+              <Select name="shorts" defaultValue={editGoal?.shorts ?? "setting"} className="max-w-64">
+                <option value="setting">As in Settings (Hide Shorts)</option>
+                <option value="never">Never</option>
+                <option value="only">Shorts only</option>
+              </Select>
+            </Field>
+            <Field label="Put first: titles with these words (optional)" hint="Separate with commas, for example: tutorial, how to, explained.">
+              <Input name="first_words" maxLength={300} defaultValue={editGoal?.firstWords.join(", ") ?? ""} autoCapitalize="none" />
+            </Field>
+            <Field label="Leave out: titles with these words (optional)" hint="Separate with commas, for example: reaction, drama.">
+              <Input name="skip_words" maxLength={300} defaultValue={editGoal?.skipWords.join(", ") ?? ""} autoCapitalize="none" />
+            </Field>
+            <ToggleRow name="suggestions" defaultChecked={editGoal?.suggestions ?? true} label="With suggestions" hint="Off shows your channels only." />
+            <div className="flex flex-wrap gap-2">
+              <SubmitButton pendingLabel="Saving">Save this goal</SubmitButton>
+              <LinkButton href="/settings#goal" variant="quiet">
+                Cancel
+              </LinkButton>
+            </div>
+          </form>
+          {editGoal ? (
+            <form action={clearCustomGoal} className="mt-3">
+              <input type="hidden" name="slot" value={editing} />
+              <RowSubmit>Remove this goal</RowSubmit>
             </form>
-          ) : (
-            <p className="text-sm text-muted">Ten subreddits is the most this app lists.</p>
-          )}
-          {profile.subreddits.length > 0 ? (
-            <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
-              {profile.subreddits.map((name) => (
-                <li key={name} className="flex min-h-12 items-center justify-between gap-3 px-4 py-1">
-                  <span className="truncate font-medium">r/{name}</span>
-                  <form action={removeSubreddit}>
-                    <input type="hidden" name="name" value={name} />
-                    <RowSubmit>Remove</RowSubmit>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">No subreddits yet.</p>
-          )}
-        </div>
+          ) : null}
+        </Section>
+      ) : null}
+
+      <Section id="reddit" title="Reddit">
+        <p className="text-sm">
+          Your subreddits moved to{" "}
+          <Link href="/focus" className="underline">
+            Focus Feed
+          </Link>
+          . Add and remove them there.
+        </p>
       </Section>
 
       <Section id="notifications" title="Notifications" intro="How a digest tells you it is ready.">
@@ -243,6 +317,14 @@ export default async function SettingsPage({
           </div>
         </div>
       </Section>
+
+      {DONATE_URL ? (
+        <Section id="support" title="Support" intro="Curator is free and has no ads.">
+          <a href={DONATE_URL} target="_blank" rel="noopener noreferrer" className="text-sm underline">
+            Support this project
+          </a>
+        </Section>
+      ) : null}
 
       <Section id="account" title="Account">
         <form action={signOut}>

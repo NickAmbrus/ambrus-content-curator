@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LinkSpinner } from "@/components/ui/pending";
+import { DONATE_URL } from "@/lib/env";
 
 /** Quiet top bar: the name on the left, at most one or two plain links on the right. */
 export function SiteHeader({ homeHref = "/", children }: { homeHref?: string; children?: ReactNode }) {
@@ -33,6 +34,7 @@ export function SiteFooter() {
         <Link href="/terms" className="hover:text-text">Terms</Link>
         <Link href="/demo" className="hover:text-text">Demo</Link>
         <a href="https://github.com/NickAmbrus/ambrus-content-curator" rel="noopener" className="hover:text-text">Source code</a>
+        {DONATE_URL ? <a href={DONATE_URL} rel="noopener" className="hover:text-text">Support this project</a> : null}
       </div>
     </footer>
   );

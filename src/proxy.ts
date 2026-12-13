@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED = ["/home", "/f", "/settings", "/onboarding"];
+const PROTECTED = ["/home", "/f", "/focus", "/settings", "/onboarding"];
 
 /** Keeps the sign-in session fresh and keeps signed-out visitors out of the app pages. */
 export async function proxy(request: NextRequest) {
@@ -37,5 +37,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/home/:path*", "/f/:path*", "/settings/:path*", "/onboarding/:path*", "/login", "/api/usage", "/api/push/:path*"],
+  matcher: ["/home/:path*", "/f/:path*", "/focus/:path*", "/settings/:path*", "/onboarding/:path*", "/login", "/api/usage", "/api/push/:path*"],
 };

@@ -1,8 +1,74 @@
 # Progress
 
+## Where things stand (13 Dec 2026, after feedback round two)
+
+Round two of your feedback is built, tested locally, deployed and pushed. All 31 points are in the table "Feedback round two" below, each with what was done. Four things wait for a decision from you, all in `BLOCKERS.md` under "Open after round two": Google sign-in import, a Reddit rundown inside the app, the donation link, and an optional DNS record for email. New phone checks are at the end of `PHONE-TEST.md`.
+
 ## Morning summary
 
 Written 13 Dec 2026, 11:30, after your first walkthrough. Everything from both of your feedback messages is built, tested and live at https://curator.nickambrus.com, except two ideas that need a decision from you (see `BLOCKERS.md`). **What works (each checked by me on a local copy against the real database):** pasting a whole YouTube subscriptions page adds every channel with a live progress bar (24 of your 24 in about 10 seconds), the times step has one Save button and the time you type is the time that is saved, a time set to the current minute arrives at the next 5-minute run, the timezone follows the device, every button and link shows that it is working, Settings has one Save button that never leaves the screen, subreddits are a list with Remove, "Refresh today's digest" rebuilds the digest and keeps the daily minutes, the player has one-press speed buttons and a YouTube-style control bar, and chapters appear under the video. 75 app tests and 54 server-function tests pass. **What to test:** sign in again, paste your subscriptions in Settings, press "Refresh today's digest", open a long video and try the speed buttons and chapters. **What needs you:** two decisions in `BLOCKERS.md` (the free-text "prompt" box, and one-click subscription import), and your next round of feedback.
+
+## Feedback round two (13 Dec 2026, afternoon)
+
+Finished, deployed to https://curator.nickambrus.com and pushed. State column: "Live, tested" means I clicked through it on a local copy with a test account before deploying. "Live, yours to test" means it is deployed and I could not exercise it myself.
+
+Standing rule from Nick (13 Dec): pause work when the 5-hour plan limit reaches 92%.
+
+| # | What you said | What I did or decided | State |
+|---|---|---|---|
+| 1 | Why a code by email every time I sign in? | There are no passwords. A device stays signed in, so a code is only needed on a new device or after signing out. The sign-in screen now says this, and says to look under Promotions and Spam | Live, tested |
+| 2 | "The app is installed on this device". It is not. And it says I can't install it | The line now reads "You are using the installed app" and only shows inside the app window. On a computer the install steps are always there, as a button or as menu steps | Live, yours to test (needs the installed app) |
+| 3 | I am signing in, so why "Step 3 of 3"? | Someone who has channels and a digest time goes straight to the digests. Step 3 was optional and is in Settings too | Live, tested |
+| 4 | Back from the code screen shows "I am human" | The link now reads "Back: send a new code". A new code needs the human check, that part cannot go | Live |
+| 5 | The email lands in Promotions | Sender records (SPF, DKIM, DMARC) to check. Unsubscribe header added to digest emails. Gmail decides the tab itself; dragging one email to Primary teaches it | Unsubscribe header live. DMARC record is an optional step for you, see `BLOCKERS.md` |
+| 6 | Importing subscriptions should work on a phone | YouTube's phone page has no @names (checked), so the paste needs the desktop version of the page. Phone steps added to the guide: desktop site, Select all, Copy. Also one channel at a time through Share, Copy link. For your phone test | Live, yours to test on a phone |
+| 7 | Put in an estimate for import through Google sign-in | The guide says it is planned and gives Google's own estimate (about two weeks from the application). The application needs your go-ahead, see `BLOCKERS.md` | Live, waits for your go-ahead |
+| 8 | Digest times: an option for "5 minutes from now" | A button next to the time field fills in the time five minutes ahead | Live |
+| 9 | Change the goal inside the app while using it | A bar above the digests with one-press goal buttons. Pressing one saves it and builds today's digest again. The same bar is folded at the top of each digest | Live, tested |
+| 10 | Choose the amount of suggestions from the same place | "Suggested videos per page": None, 1, 2, 3 in the same bar | Live, tested |
+| 11 | Custom 1 and Custom 2: write what the algorithm should do. Grey until set up. Hide some goals | Two custom goals in Settings. Each is a rule you write: name, shortest and longest video, Shorts, words that put a title first, words that leave a title out, suggestions on or off. Grey with a dashed edge until written. "Goals shown above your digests" hides any of them. Free text that an AI reads is still the open decision in `BLOCKERS.md` | Live, tested |
+| 12 | Choose Frankfurt or USA | Not done. The database lives in one place (Frankfurt), so a second server region would be slower for everyone, since each click would cross the ocean to reach the data. Someone who hosts their own copy picks their own region | Explained |
+| 13 | One video in the digest. Have 4 from my channels plus suggestions | Each page now holds 4 videos from your channels plus the suggested ones (1 by default). Suggestions no longer depend on how many followed videos there are, so one followed video still gets its suggestion | Live, tested |
+| 14 | 6 per page is too much. 4 plus suggestions, 12 at most, changeable | Default is 4 plus 1. Both numbers are settings. One page holds 12 at most | Live, tested |
+| 15 | Do not limit the videos in one digest by default | No limit unless you set one. One channel still gets 3 videos per digest at most, and the rest come next time | Live, tested |
+| 16 | Option: suggestions in a separate feed inside the digest | Setting "Keep suggestions in their own list". The digest then has two tabs: Your channels, and Suggested (12 at most) | Live, tested |
+| 17 | Reddit should be separate: "Focus Feed" next to Curator at the top | The top bar has Curator and Focus Feed. Focus Feed lists your subreddits, one link each, with add and remove. Digests no longer show Reddit links | Live, tested |
+| 18 | I do not like that it opens Reddit. Build a Reddit rundown if it is free | Not built. Reddit gives new apps no API access. Its public RSS feeds are a possible free route that I have not tested, and it would mean the app contacts Reddit. Open decision in `BLOCKERS.md` | Waits for you |
+| 19 | The time limit should cover Reddit too if that gets built | Follows from 18. Links that open Reddit cannot be timed | Waits on 18 |
+| 20 | End of digest: "The end", then when the next one arrives | "The end" and "Your next digest arrives tomorrow at 11:32." | Live, tested |
+| 21 | "Videos are provided by YouTube..." Is that legal? If not, remove | YouTube's rules for apps require pages that show its videos to name YouTube as the source (Developer Policies III.F.2.a). Shortened to "Videos from YouTube." | Live |
+| 22 | The new player is unacceptable. Go back to the previous one | The previous player is back: labelled buttons under the video. Kept from the new one: the five one-press speed buttons and the chapters | Live, tested |
+| 23 | I cannot leave full screen without Escape | Full screen now shows the video with the controls under it, including "Exit full screen" | Live, tested in the fill-the-window form. Real full screen is yours to test |
+| 24 | I cannot change the volume | Volume slider next to Mute. The app remembers it. iPhones ignore it (Apple only allows the side buttons) | Live, yours to test with sound |
+| 25 | Show the video description as a toggle under the creator | "Open description" under the channel name, closed by default, with clickable links | Live, tested |
+| 26 | Time used up: hide the other pages, show the next digest time | With the minutes used up, the digest shows no page count and no Next page. It says when the next digest arrives | Live, tested |
+| 27 | "Change the limit" should land at the top of Settings | It does now, so the limit has to be looked for | Live, tested |
+| 28 | Digest email: Open button on top, a monthly report, then the videos with thumbnails further down, every link into the app, "Unsubscribe" | New email: button, then "Your month in Curator" (time this month, usual starting hour, usual length of a sitting), then the videos with thumbnails, each linking into the digest. One-press Unsubscribe | Live, tested |
+| 29 | More usage facts in the email | Covered by 28: total this month, the hour you most often start, the median length of a sitting. Needs sittings to be recorded, which starts now for everyone (was: only with a limit set). Privacy page to update | Live, tested |
+| 30 | A donate button in the email and in the app, modest | "Support this project" in Settings, the site footer and the email footer. Hidden until a donation link exists. Open points in `BLOCKERS.md`: your link, and Vercel's free plan (its rules on donations could not be confirmed) | Built, hidden until you give a link |
+| 31 | GitHub emailed me about a failed run | That was the build check failing on my first push of round one. Fixed in the next push | Done |
+
+Additions made while testing:
+
+- Full screen has a second form. Where a browser refuses real full screen (iPhones always do for anything except a bare video), the player fills the window instead, with the same controls and the same "Exit full screen" button. Escape leaves it too.
+- In the email, the row 23 fallback and row 28 list were checked by rendering a sample email in a browser. No real email was sent during testing.
+- Descriptions were fetched for the 414 stored videos (401 have one).
+
+What I tested and how (13 Dec, local copy against the live database, test account deleted afterwards):
+
+- Sign-in screen text; a returning account with channels and a time goes from /onboarding straight to the digests.
+- Goal bar: pressing "Teach me" saved the goal and rebuilt the digest (27 videos, 7 pages, 4 from channels plus 1 suggested on page 1).
+- Custom goal "Lunch" (10 minutes or more, first: habits, productivity; leave out: billion) saved, showed as a normal button, and the rebuilt digest put the matching titles first.
+- Separate suggestions: the digest showed the tabs "Your channels" and "Suggested (4)".
+- Last page: "The end" and "Your next digest arrives today at 18:00."
+- Time limit of 1 minute used up: page 1 showed no page count and no Next page, with "That's your time for today" and the next digest time. Other pages showed only the time-up card. "Change the limit" leads to the top of Settings.
+- Player: mute, description toggle with links, speed buttons, fill-the-window mode and "Exit full screen".
+- Focus Feed page and Settings page render; the Reddit section in Settings points to Focus Feed.
+- Unsubscribe page (one button, then "Unsubscribed"), and the one-press address: wrong signature refused, right one accepted.
+- Automated: 86 app tests, 54 server-function tests, lint, build with and without keys, secret scan. All pass.
+- Live after deploy: public pages 200, /home /focus /settings /onboarding redirect to sign-in, servers in Frankfurt.
+
+Not tested by me, yours to check: real full screen in your own browser (my test browsers refuse full screen for automated clicks), the volume slider by ear, everything on a real phone, and a real digest email in your inbox.
 
 ## Feedback round one (13 Dec 2026)
 

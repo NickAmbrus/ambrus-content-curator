@@ -33,3 +33,11 @@ export function getPage(total: number, pageSize: number, requested: number): Pag
   const end = Math.min(total, start + pageSize);
   return { page, pageCount: count, start, end, isLast: page === count, hasNext: page < count, hasPrev: page > 1, valid };
 }
+
+/** The same answer for a digest that stores a page number on every video: only the number of pages matters. */
+export function getStoredPage(pageCountStored: number, requested: number): PageInfo {
+  const count = Math.max(1, Math.floor(pageCountStored));
+  const valid = Number.isInteger(requested) && requested >= 1 && requested <= count;
+  const page = valid ? requested : Math.min(Math.max(1, Math.floor(requested) || 1), count);
+  return { page, pageCount: count, start: 0, end: 0, isLast: page === count, hasNext: page < count, hasPrev: page > 1, valid };
+}

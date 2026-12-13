@@ -9,12 +9,14 @@ describe("demo feed", () => {
     const first = getDemoFeed({ page: 1, showShorts: false, now });
     expect(first.items).toHaveLength(DEMO_PAGE_SIZE);
     expect(first.total).toBe(14);
-    expect(first.page.pageCount).toBe(3);
-    const last = getDemoFeed({ page: 3, showShorts: false, now });
+    // Four videos from followed channels per page, plus one suggestion while there are any.
+    expect(first.items.filter((i) => i.reason === "following")).toHaveLength(DEMO_PAGE_SIZE - 1);
+    expect(first.page.pageCount).toBe(4);
+    const last = getDemoFeed({ page: 4, showShorts: false, now });
     expect(last.page.isLast).toBe(true);
-    expect(last.items).toHaveLength(4);
-    expect(getDemoFeed({ page: 4, showShorts: false, now }).page.valid).toBe(false);
-    const all = [1, 2, 3].flatMap((p) => getDemoFeed({ page: p, showShorts: false, now }).items);
+    expect(last.items.length).toBeGreaterThan(0);
+    expect(getDemoFeed({ page: 5, showShorts: false, now }).page.valid).toBe(false);
+    const all = [1, 2, 3, 4].flatMap((p) => getDemoFeed({ page: p, showShorts: false, now }).items);
     expect(all.some((i) => i.isShort)).toBe(false);
     expect(new Set(all.map((i) => i.externalId)).size).toBe(14);
   });

@@ -75,3 +75,16 @@ Digest and player: same list as for iPhone.
 ## What to send me
 
 For anything that failed: the phone model, the iOS or Android version, which line, and a screenshot if you can.
+
+
+## Added after feedback round two (13 Dec 2026)
+
+1. **Sign in on the phone.** The screen explains the code. You land on your digests, with no set-up steps.
+2. **Top bar.** Curator and Focus Feed. Open Focus Feed, add a subreddit, press its link.
+3. **Goal buttons above the digest.** Press another goal. A bar shows progress and a new digest opens.
+4. **Page make-up.** Each page has 4 videos from your channels and 1 suggested one.
+5. **Player.** Press Full screen. The video fills the screen with the controls under it. Press "Exit full screen". On an iPhone the volume slider does nothing (Apple only allows the side buttons), on Android it works.
+6. **Description.** Under the channel name press "Open description". Links in it open in a new tab.
+7. **Import on the phone.** Settings, Channels, "Bring over all your YouTube subscriptions at once", "On a phone". Follow the steps there (desktop version of the YouTube page, Select all, Copy, paste). I could not try this on a real phone.
+8. **Time limit.** Set 1 minute, watch for a minute, go back to the digest. It shows no further pages and says when the next digest arrives.
+9. **Email.** Add a digest time with "5 minutes from now". The email has the button on top, your month, then thumbnails. Every link opens the app. Unsubscribe at the bottom works with one press.

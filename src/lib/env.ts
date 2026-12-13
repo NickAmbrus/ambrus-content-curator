@@ -7,3 +7,6 @@ export const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? 
 export function hasSupabase(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 }
+
+/** Where "Support this project" leads. Empty hides every such link. Only https addresses are accepted. */
+export const DONATE_URL = /^https:\/\/[^\s"'<>]+$/.test(process.env.NEXT_PUBLIC_DONATE_URL ?? "") ? (process.env.NEXT_PUBLIC_DONATE_URL as string) : "";

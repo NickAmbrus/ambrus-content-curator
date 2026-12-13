@@ -17,7 +17,7 @@ export default function PrivacyPage() {
         <HeaderLink href="/login">Sign in</HeaderLink>
       </SiteHeader>
       <PageShell width="lg">
-        <PageTitle sub="Last updated 12 December 2026">Privacy</PageTitle>
+        <PageTitle sub="Last updated 13 December 2026">Privacy</PageTitle>
         <Prose>
           <p>
             Ambrus Content Curator is a free, non-commercial project run by Nick Ambrus. This page says, in plain words,
@@ -30,7 +30,10 @@ export default function PrivacyPage() {
             <li>Your email address, to sign you in and, if you leave it switched on, to tell you a digest is ready.</li>
             <li>The channels you follow, the topics you picked and your settings (digest times, timezone, limits).</li>
             <li>Your digests: which videos each one contained and which of them you opened.</li>
-            <li>If you set a daily time limit: the number of seconds the app was open each day. Without a limit this is not recorded.</li>
+            <li>
+              How long a digest or a video was open: the seconds per day, and when each sitting began and how long it lasted. This
+              is used for your daily time limit and for the monthly report in your digest email. It is deleted after 90 days.
+            </li>
             <li>If you switch on notifications: the address your browser gives the app to reach that device.</li>
             <li>A log of when digests were delivered, so that none is sent twice.</li>
           </ul>
@@ -67,7 +70,7 @@ export default function PrivacyPage() {
           <h2>How long things are kept</h2>
           <ul>
             <li>Digests and the delivery log: 30 days.</li>
-            <li>Daily time totals: 90 days.</li>
+            <li>Daily time totals and sittings: 90 days.</li>
             <li>Your account and settings: until you delete the account.</li>
           </ul>
 

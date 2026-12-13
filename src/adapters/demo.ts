@@ -1,5 +1,5 @@
 import { buildFeed } from "@/core/feed";
-import { getPage, type PageInfo } from "@/core/paging";
+import { getStoredPage, type PageInfo } from "@/core/paging";
 import type { Candidate, Reason } from "@/core/types";
 import type { FeedCardItem } from "./types";
 
@@ -67,16 +67,18 @@ export function getDemoFeed(opts: { page: number; showShorts: boolean; now?: Dat
   const entries = buildFeed(candidates, {
     hideShorts: !opts.showShorts,
     maxItems: 16,
-    discovery: "low",
+    followedPerPage: DEMO_PAGE_SIZE - 1,
+    suggestedPerPage: 1,
     trending: false,
     perSourceCap: 12, // the demo has only three channels
   });
-  const page = getPage(entries.length, DEMO_PAGE_SIZE, opts.page);
+  const page = getStoredPage(Math.max(1, ...entries.map((e) => e.page)), opts.page);
   const suffix = `?p=${page.page}${opts.showShorts ? "&shorts=1" : ""}`;
-  const items = entries.slice(page.start, page.end).map((e, i) => {
+  const items = entries.flatMap((e, position) => {
+    if (e.page !== page.page) return [];
     const v = byId.get(e.id)!;
     return {
-      position: page.start + i,
+      position,
       kind: "youtube_video" as const,
       externalId: v.id,
       title: v.title,

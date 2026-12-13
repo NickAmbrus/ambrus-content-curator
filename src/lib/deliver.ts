@@ -1,8 +1,9 @@
-import { pageCount } from "@/core/paging";
 import { currentSlot, isTooLate, nextDue, type ScheduleRule } from "@/core/schedule";
 import { createDigest } from "./digest";
 import { digestEmail, sendEmail } from "./email";
 import { sendPushToUser } from "./push";
+import { monthReport } from "./report";
+import { unsubscribeLinks } from "./unsubscribe";
 import type { Db, Profile } from "./supabase/server";
 
 type ScheduleRow = { id: string; user_id: string; local_time: string; weekdays: number[]; enabled: boolean; next_due_at: string | null };
@@ -103,7 +104,7 @@ async function deliverOne(
     if (!digest.feedId) return finish(digest.alreadyExisted ? "skipped" : "empty");
 
     const total = digest.entries.length;
-    const pages = pageCount(total, profile.page_size);
+    const pages = Math.max(1, ...digest.entries.map((e) => e.page));
     const pushSent = await sendPushToUser(admin, s.user_id, {
       title: "Your digest is ready",
       body: `${total} new ${total === 1 ? "video" : "videos"} on ${pages} ${pages === 1 ? "page" : "pages"}.`,
@@ -120,14 +121,21 @@ async function deliverOne(
         const to = userData.user?.email;
         if (!to) emailStatus = "no_address";
         else {
-          const ids = digest.entries.slice(0, 8).map((e) => e.id);
-          const { data: items } = await admin.from("items").select("id, title, sources(title)").in("id", ids);
+          const first = digest.entries.map((e, position) => ({ ...e, position })).slice(0, 12);
+          const { data: items } = await admin.from("items").select("id, title, external_id, sources(title)").in("id", first.map((e) => e.id));
           const byId = new Map((items ?? []).map((i) => [i.id, i]));
-          const list = ids
-            .map((id) => byId.get(id))
-            .filter((i): i is NonNullable<typeof i> => Boolean(i))
-            .map((i) => ({ title: i.title, sourceTitle: i.sources?.title ?? "" }));
-          emailStatus = await sendEmail({ to, ...digestEmail({ feedId: digest.feedId, items: list, total, pages }) });
+          const list = first.flatMap((e) => {
+            const i = byId.get(e.id);
+            return i ? [{ title: i.title, sourceTitle: i.sources?.title ?? "", videoId: i.external_id, position: e.position }] : [];
+          });
+          const report = await monthReport(admin, s.user_id, tz, now).catch(() => null);
+          const monthName = new Intl.DateTimeFormat("en-GB", { timeZone: tz, month: "long" }).format(now);
+          const links = unsubscribeLinks(s.user_id);
+          emailStatus = await sendEmail({
+            to,
+            ...digestEmail({ feedId: digest.feedId, items: list, total, pages, report, monthName, unsubscribeUrl: links?.page }),
+            headers: links ? { "List-Unsubscribe": `<${links.oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined,
+          });
         }
       }
     }

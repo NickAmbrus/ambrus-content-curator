@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { normalizeSubreddit, parseSubredditList } from "@/adapters/reddit-links";
-import { isFeedMode } from "@/core/modes";
+import { isCustomMode, isFeedMode, parseCustomGoal, readCustomGoals, FEED_MODES } from "@/core/modes";
 import { firstDue, isValidTimeZone, localDateString, localParts, nextDue, parseLocalTime } from "@/core/schedule";
 import { createDigest } from "@/lib/digest";
 import { runFunctionJob } from "@/lib/jobs";
@@ -248,8 +248,11 @@ export interface SaveState {
 const SETTINGS_ERRORS: Record<string, string> = {
   timezone: "That timezone was not recognised.",
   daily_minutes: "The daily limit must be between 1 and 600 minutes, or empty.",
-  page_size: "Videos per page must be between 3 and 12.",
-  max_items: "A digest can hold between 3 and 60 videos.",
+  page_size: "Videos from your channels per page must be between 1 and 12.",
+  suggest_per_page: "Suggested videos per page must be between 0 and 8.",
+  page_total: "One page holds 12 videos at most, suggestions included.",
+  max_items: "The most videos in one digest must be between 1 and 200, or empty.",
+  goal_missing: "That custom goal is not set up yet.",
   region: "The country code needs two letters, for example US or HU.",
   save: "That could not be saved. Please try again.",
 };
@@ -268,18 +271,31 @@ export async function saveSettings(prev: SaveState, formData: FormData): Promise
 
   const mode = String(formData.get("feed_mode") ?? "all");
   if (!isFeedMode(mode)) return fail("save");
+  if (isCustomMode(mode) && !readCustomGoals(profile?.custom_modes)[mode]) return fail("goal_missing");
   update.feed_mode = mode;
+  // A goal is hidden from the bar above the digests when its box is unticked. The goal in use always stays.
+  if (formData.has("shown_modes_present")) {
+    const shown = new Set(formData.getAll("shown_modes").map(String));
+    update.hidden_modes = FEED_MODES.filter((m) => !shown.has(m) && m !== mode);
+  }
 
-  const pageSize = intIn(formData.get("page_size"), 3, 12);
+  const pageSize = intIn(formData.get("page_size"), 1, 12);
   if (pageSize == null) return fail("page_size");
+  const perPage = intIn(formData.get("suggest_per_page"), 0, 8);
+  if (perPage == null) return fail("suggest_per_page");
+  if (pageSize + perPage > 12) return fail("page_total");
   update.page_size = pageSize;
-  const maxItems = intIn(formData.get("max_items"), 3, 60);
-  if (maxItems == null) return fail("max_items");
-  update.max_items = maxItems;
+  update.suggest_per_page = perPage;
+  update.discovery = perPage === 0 ? "off" : "low";
+  update.suggest_separate = formData.get("suggest_separate") === "on";
+  const rawMax = String(formData.get("max_items") ?? "").trim();
+  if (rawMax === "" || rawMax === "0") update.max_items = null;
+  else {
+    const maxItems = intIn(rawMax, 1, 200);
+    if (maxItems == null) return fail("max_items");
+    update.max_items = maxItems;
+  }
 
-  const level = String(formData.get("discovery") ?? "off");
-  if (!["off", "low", "medium"].includes(level)) return fail("save");
-  update.discovery = level;
   const region = String(formData.get("region") ?? profile?.region ?? "US").toUpperCase();
   if (!/^[A-Z]{2}$/.test(region)) return fail("region");
   update.region = region;
@@ -312,13 +328,13 @@ export async function addSubreddits(formData: FormData) {
   const supabase = await createClient();
   const typed = String(formData.get("subreddits") ?? "");
   const added = parseSubredditList(typed, 10);
-  if (added.length === 0) redirect("/settings?err=subreddit#reddit");
+  if (added.length === 0) redirect("/focus?err=subreddit");
   const merged = parseSubredditList([...(profile?.subreddits ?? []), ...added].join(" "), 10);
   const { error } = await supabase
     .from("profiles")
     .update({ subreddits: merged, reddit_links: true, updated_at: new Date().toISOString() })
     .eq("user_id", user.id);
-  redirect(error ? "/settings?err=save#reddit" : "/settings?ok=subreddit_added#reddit");
+  redirect(error ? "/focus?err=save" : "/focus?ok=added");
 }
 
 export async function removeSubreddit(formData: FormData) {
@@ -328,7 +344,7 @@ export async function removeSubreddit(formData: FormData) {
   const name = normalizeSubreddit(String(formData.get("name") ?? ""));
   const rest = (profile?.subreddits ?? []).filter((s) => s.toLowerCase() !== name?.toLowerCase());
   await supabase.from("profiles").update({ subreddits: rest, updated_at: new Date().toISOString() }).eq("user_id", user.id);
-  redirect("/settings?ok=removed#reddit");
+  redirect("/focus?ok=removed");
 }
 
 // ---------------------------------------------------------------------------
@@ -353,18 +369,17 @@ export async function completeOnboarding(formData: FormData) {
  * A digest made earlier today is replaced, and what was already opened in it
  * stays marked as opened. Reading time is counted per day and is not touched,
  * so the daily limit carries over unchanged.
+ *
+ * Returns the address to show next.
  */
-export async function refreshDigest() {
-  const user = await requireUser();
-  const profile = await getProfile();
-  if (!profile?.onboarded_at) redirect("/onboarding");
+async function rebuildToday(userId: string, profile: Profile): Promise<string> {
   const supabase = await createClient();
   const admin = createAdminClient();
 
-  if (!(await allow(admin, `refresh-digest:${user.id}`, 3600, 8))) redirect("/home?err=slow_down");
+  if (!(await allow(admin, `refresh-digest:${userId}`, 3600, 12))) return "/home?err=slow_down";
 
-  const { data: follows } = await supabase.from("follows").select("sources(last_fetched_at)").eq("user_id", user.id);
-  if (!follows || follows.length === 0) redirect("/home?err=no_channels");
+  const { data: follows } = await supabase.from("follows").select("sources(last_fetched_at)").eq("user_id", userId);
+  if (!follows || follows.length === 0) return "/home?err=no_channels";
   if (follows.some((f) => !f.sources?.last_fetched_at)) {
     await runFunctionJob("ingest-rss");
     await runFunctionJob("enrich-videos");
@@ -375,7 +390,7 @@ export async function refreshDigest() {
   const { data: latest } = await supabase
     .from("feeds")
     .select("id, local_date")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -384,16 +399,93 @@ export async function refreshDigest() {
   if (latest && latest.local_date === today) {
     const { data: opened } = await supabase.from("feed_items").select("item_id").eq("feed_id", latest.id).not("opened_at", "is", null);
     openedItems = (opened ?? []).map((r) => r.item_id);
-    await admin.from("feeds").delete().eq("id", latest.id).eq("user_id", user.id);
+    await admin.from("feeds").delete().eq("id", latest.id).eq("user_id", userId);
   }
 
   const p = localParts(now, profile.timezone);
   const digest = await createDigest(admin, profile, { localDate: today, slotTime: `${pad(p.hour)}:${pad(p.minute)}`, scheduleId: null }, now);
-  if (!digest.feedId) redirect(digest.alreadyExisted ? "/home" : "/home?err=nothing_new");
+  if (!digest.feedId) return digest.alreadyExisted ? "/home" : "/home?err=nothing_new";
   if (openedItems.length > 0) {
     await admin.from("feed_items").update({ opened_at: now.toISOString() }).eq("feed_id", digest.feedId).in("item_id", openedItems);
   }
-  redirect(`/f/${digest.feedId}`);
+  return `/f/${digest.feedId}`;
+}
+
+export async function refreshDigest() {
+  const user = await requireUser();
+  const profile = await getProfile();
+  if (!profile?.onboarded_at) redirect("/onboarding");
+  redirect(await rebuildToday(user.id, profile));
+}
+
+/**
+ * The bar above the digests: pick what the feed is for, or how many
+ * suggestions a page gets. The choice is saved and today's digest is built
+ * again with it, so the change shows at once.
+ */
+export async function quickSet(formData: FormData) {
+  const user = await requireUser();
+  const profile = await getProfile();
+  if (!profile?.onboarded_at) redirect("/onboarding");
+  const supabase = await createClient();
+  const update: Partial<Profile> = { updated_at: new Date().toISOString() };
+
+  if (formData.has("mode")) {
+    const mode = String(formData.get("mode"));
+    if (!isFeedMode(mode)) redirect("/home?err=save");
+    if (isCustomMode(mode) && !readCustomGoals(profile.custom_modes)[mode]) redirect(`/settings?edit=${mode}#goal`);
+    update.feed_mode = mode;
+  }
+  if (formData.has("suggest")) {
+    const n = intIn(formData.get("suggest"), 0, 8);
+    if (n == null) redirect("/home?err=save");
+    update.suggest_per_page = Math.min(n!, 12 - profile.page_size);
+    update.discovery = update.suggest_per_page === 0 ? "off" : "low";
+  }
+  const { error } = await supabase.from("profiles").update(update).eq("user_id", user.id);
+  if (error) redirect("/home?err=save");
+  revalidatePath("/", "layout");
+  redirect(await rebuildToday(user.id, { ...profile, ...update } as Profile));
+}
+
+/** Settings: write or change one of the two custom goals. */
+export async function saveCustomGoal(formData: FormData) {
+  const user = await requireUser();
+  const profile = await getProfile();
+  const supabase = await createClient();
+  const slot = String(formData.get("slot") ?? "");
+  if (!isCustomMode(slot) || !profile) redirect("/settings?err=save#goal");
+  const goal = parseCustomGoal({
+    name: formData.get("name"),
+    minMinutes: formData.get("min_minutes"),
+    maxMinutes: formData.get("max_minutes"),
+    shorts: formData.get("shorts"),
+    firstWords: String(formData.get("first_words") ?? ""),
+    skipWords: String(formData.get("skip_words") ?? ""),
+    suggestions: formData.get("suggestions") === "on",
+  });
+  if (!goal) redirect(`/settings?edit=${slot}&err=goal_name#goal`);
+  const stored = { ...readCustomGoals(profile!.custom_modes), [slot]: goal };
+  const { error } = await supabase
+    .from("profiles")
+    .update({ custom_modes: stored as never, hidden_modes: profile!.hidden_modes.filter((m) => m !== slot), updated_at: new Date().toISOString() })
+    .eq("user_id", user.id);
+  redirect(error ? "/settings?err=save#goal" : "/settings?ok=goal_saved#goal");
+}
+
+/** Settings: empty a custom goal again. A feed that was using it goes back to "Everything new". */
+export async function clearCustomGoal(formData: FormData) {
+  const user = await requireUser();
+  const profile = await getProfile();
+  const supabase = await createClient();
+  const slot = String(formData.get("slot") ?? "");
+  if (!isCustomMode(slot) || !profile) redirect("/settings?err=save#goal");
+  const stored = { ...readCustomGoals(profile!.custom_modes) };
+  delete stored[slot as keyof typeof stored];
+  const update: Partial<Profile> = { custom_modes: stored as never, updated_at: new Date().toISOString() };
+  if (profile!.feed_mode === slot) update.feed_mode = "all";
+  await supabase.from("profiles").update(update).eq("user_id", user.id);
+  redirect("/settings?ok=removed#goal");
 }
 
 // ---------------------------------------------------------------------------

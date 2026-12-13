@@ -5,7 +5,7 @@ import { UsageTracker } from "@/components/app/UsageTracker";
 import { WatchView } from "@/components/player/WatchView";
 import { PageShell } from "@/components/ui";
 import { getBudget } from "@/lib/digest";
-import { getFeed, getFeedItem } from "@/lib/feeds";
+import { feedPageHref, getFeed, getFeedItem } from "@/lib/feeds";
 import { reasonLabel } from "@/lib/format";
 import { createAdminClient, createClient, requireOnboarded } from "@/lib/supabase/server";
 
@@ -21,7 +21,7 @@ export default async function WatchPage({ params }: { params: Promise<{ feedId: 
   const item = await getFeedItem(supabase, feed, position);
   if (!item) notFound();
 
-  const backHref = `/f/${feed.id}?p=${Math.floor(position / feed.page_size) + 1}`;
+  const backHref = feedPageHref(feed.id, item.page ?? 1);
   const now = new Date();
   const budget = await getBudget(supabase, profile, now);
   if (budget.exhausted) {
@@ -45,7 +45,7 @@ export default async function WatchPage({ params }: { params: Promise<{ feedId: 
   const why = reasonLabel(item.reason);
   return (
     <PageShell width="lg">
-      {budget.limited ? <UsageTracker /> : null}
+      <UsageTracker limited={budget.limited} />
       <WatchView
         videoId={item.externalId}
         title={item.title}
@@ -56,6 +56,7 @@ export default async function WatchPage({ params }: { params: Promise<{ feedId: 
         backLabel="Back to your digest"
         now={now}
         chapters={item.chapters}
+        description={item.description}
         notice={why ? <p className="mb-3 text-sm text-muted">{why}</p> : undefined}
       />
     </PageShell>

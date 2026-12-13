@@ -105,6 +105,8 @@ export interface VideoFacts {
   /** YouTube's category number, for example 27 for Education. */
   category_id: number | null;
   chapters: Chapter[] | null;
+  /** The video's own description, cut to a sensible length. */
+  description: string | null;
 }
 
 /** Turn one videos.list resource into the columns enrichment writes. */
@@ -114,6 +116,7 @@ export function videoFacts(resource: Json, rssShort: boolean): VideoFacts {
   return {
     category_id: Number.isInteger(category) && category > 0 ? category : null,
     chapters: parseChapters(resource?.snippet?.description, duration),
+    description: typeof resource?.snippet?.description === "string" && resource.snippet.description.trim() ? resource.snippet.description.slice(0, 5000) : null,
     duration_seconds: duration,
     is_live: isLiveFlag(resource?.snippet?.liveBroadcastContent),
     embeddable: resource?.status?.embeddable === true,

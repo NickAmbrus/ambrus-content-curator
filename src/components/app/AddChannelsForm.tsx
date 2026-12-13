@@ -80,8 +80,8 @@ export function AddChannelsForm({ startOpen = false }: { startOpen?: boolean }) 
         <ol className="flex flex-col gap-5 border-t border-line p-4 text-sm">
           <li>
             <p>
-              <span className="font-medium">1. Open your subscriptions list on YouTube.</span> Use a computer for this, signed in to
-              YouTube.
+              <span className="font-medium">1. Open your subscriptions list on YouTube.</span> A computer is the easiest place
+              for this. Phone steps are further down.
             </p>
             <a
               href="https://www.youtube.com/feed/channels"
@@ -123,6 +123,32 @@ export function AddChannelsForm({ startOpen = false }: { startOpen?: boolean }) 
             </p>
           </li>
         </ol>
+        <details className="border-t border-line">
+          <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-medium">On a phone</summary>
+          <div className="flex flex-col gap-3 px-4 pb-4 text-sm">
+            <p>
+              Channels belong to your account. Add them once on a computer and your phone has them too. To do it on the phone
+              itself:
+            </p>
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>Open youtube.com/feed/channels in the phone&apos;s browser. The YouTube app does not work for this.</li>
+              <li>
+                Switch to the desktop version of the page. In Chrome: menu, &quot;Desktop site&quot;. In Safari: the &quot;aA&quot;
+                button, &quot;Request Desktop Website&quot;.
+              </li>
+              <li>Press and hold a channel name, choose &quot;Select all&quot;, then &quot;Copy&quot;.</li>
+              <li>Come back here and paste into the box below.</li>
+            </ol>
+            <p>
+              One channel at a time works from the YouTube app: open the channel, press Share, &quot;Copy link&quot;, and paste the
+              link below.
+            </p>
+          </div>
+        </details>
+        <p className="border-t border-line px-4 py-3 text-sm text-muted">
+          Planned: import with one press through Google sign-in. Google has to approve this app for that first. Google&apos;s own
+          estimate for the approval is about two weeks from the application.
+        </p>
       </details>
 
       <Field label="Paste here" hint="Your copied subscriptions page, or channel links and @names, one per line.">

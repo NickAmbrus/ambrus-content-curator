@@ -1,8 +1,8 @@
 import { buildFeed } from "@/core/feed";
 import { budgetState, type BudgetState } from "@/core/budget";
-import { isFeedMode } from "@/core/modes";
+import { resolveRule } from "@/core/modes";
 import { localDateString } from "@/core/schedule";
-import type { Candidate, DiscoveryLevel, FeedEntry, Reason } from "@/core/types";
+import type { Candidate, FeedEntry, Reason } from "@/core/types";
 import type { Db, Profile } from "./supabase/server";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -55,15 +55,18 @@ export async function createDigest(
     isLive: r.is_live,
     embeddable: r.embeddable,
     categoryId: r.category_id,
+    title: r.title,
     reason: r.reason as Reason,
   }));
 
   const entries = buildFeed(candidates, {
     hideShorts: profile.hide_shorts,
     maxItems: profile.max_items,
-    discovery: profile.discovery as DiscoveryLevel,
+    followedPerPage: profile.page_size,
+    suggestedPerPage: profile.suggest_per_page,
+    separateSuggestions: profile.suggest_separate,
     trending: profile.trending,
-    mode: isFeedMode(profile.feed_mode) ? profile.feed_mode : "all",
+    rule: resolveRule(profile.feed_mode, profile.custom_modes),
   });
   if (entries.length === 0) return { feedId: null, entries, alreadyExisted: false };
 
@@ -72,7 +75,7 @@ export async function createDigest(
     p_schedule: slot.scheduleId as string,
     p_local_date: slot.localDate,
     p_slot_time: slot.slotTime,
-    p_page_size: profile.page_size,
+    p_page_size: profile.page_size + (profile.suggest_separate ? 0 : profile.suggest_per_page),
     p_entries: entries as unknown as never,
   });
   if (createError) throw new Error(`create_feed failed: ${createError.message}`);

@@ -1,24 +1,30 @@
-import { MODE_RULES, type FeedMode } from "./modes";
+import { MODE_RULES, type ModeRule } from "./modes";
 import { treatAsShort } from "./shorts";
-import type { Candidate, DiscoveryLevel, FeedEntry } from "./types";
+import type { Candidate, FeedEntry } from "./types";
 
 export interface FeedOptions {
   hideShorts: boolean;
-  /** Hard cap on the size of one digest. */
-  maxItems: number;
-  /** How much of a digest may come from outside the followed channels. */
-  discovery: DiscoveryLevel;
+  /** Most videos from followed channels in one digest. Null means no limit of the reader's own. */
+  maxItems: number | null;
+  /** Videos from followed channels on one page. */
+  followedPerPage: number;
+  /** Suggested videos on one page. 0 switches suggestions off. */
+  suggestedPerPage: number;
+  /** Suggestions get their own list (page 0) and the pages hold followed channels only. */
+  separateSuggestions?: boolean;
   trending: boolean;
   /** Item ids this person already received in earlier digests. */
   alreadyDelivered?: ReadonlySet<string>;
   /** At most this many videos from one channel per digest. */
   perSourceCap?: number;
   /** What the feed is for. Defaults to everything new. */
-  mode?: FeedMode;
+  rule?: ModeRule;
 }
 
-const DISCOVERY_SHARE: Record<DiscoveryLevel, number> = { off: 0, low: 0.15, medium: 0.3 };
-const TRENDING_SHARE = 0.1;
+/** A digest never holds more followed videos than this, whatever the settings say. */
+export const HARD_MAX_FOLLOWED = 200;
+/** A separate list of suggestions never holds more than this. */
+export const MAX_SEPARATE_SUGGESTIONS = 12;
 
 function newestFirst(a: Candidate, b: Candidate): number {
   if (a.publishedAt !== b.publishedAt) return a.publishedAt < b.publishedAt ? 1 : -1;
@@ -53,29 +59,46 @@ function roundRobin(groups: Candidate[][], limit: number): Candidate[] {
 
 /**
  * Build one digest. There is no ranking by popularity or predicted interest:
- * followed channels come newest first, and the optional extras are spread
- * evenly between them. A feed goal (see modes.ts) narrows what goes in by
- * length and kind, and may put some YouTube categories first.
+ * followed channels come newest first, and suggestions are taken in turn from
+ * each source of suggestions. A feed goal (see modes.ts) narrows what goes in
+ * by length and kind, and may put some videos first.
  *
- * The result is a frozen, ordered list. Paging happens later on that list, so
- * a digest never changes or grows after it has been delivered.
+ * Every page holds up to `followedPerPage` videos from followed channels and
+ * up to `suggestedPerPage` suggestions after them. With separate suggestions
+ * the pages hold followed channels only and the suggestions sit on page 0.
+ *
+ * The result is a frozen, ordered list with a page number on every entry, so
+ * a digest never changes or grows after it has been delivered. A day with
+ * nothing new from followed channels produces no digest.
  */
 export function buildFeed(candidates: readonly Candidate[], opts: FeedOptions): FeedEntry[] {
-  const maxItems = Math.max(0, Math.floor(opts.maxItems));
-  if (maxItems === 0) return [];
+  const perPage = Math.max(1, Math.floor(opts.followedPerPage));
+  const extraPerPage = Math.max(0, Math.floor(opts.suggestedPerPage));
+  const maxFollowed = Math.min(HARD_MAX_FOLLOWED, opts.maxItems == null ? HARD_MAX_FOLLOWED : Math.max(0, Math.floor(opts.maxItems)));
+  if (maxFollowed === 0) return [];
   const delivered = opts.alreadyDelivered ?? new Set<string>();
   const perSource = opts.perSourceCap ?? 3;
-  const rule = MODE_RULES[opts.mode ?? "all"];
+  const rule = opts.rule ?? MODE_RULES.all;
   const preferred = new Set(rule.prefer ?? []);
-  const isPreferred = (c: Candidate) => c.categoryId != null && preferred.has(c.categoryId);
+  const firstWords = rule.firstWords ?? [];
+  const skipWords = rule.skipWords ?? [];
+  const titleHas = (c: Candidate, words: readonly string[]) => {
+    if (words.length === 0 || !c.title) return false;
+    const t = c.title.toLowerCase();
+    return words.some((w) => t.includes(w));
+  };
+  const comesFirst = (c: Candidate) => (c.categoryId != null && preferred.has(c.categoryId)) || titleHas(c, firstWords);
+  const ordered = preferred.size > 0 || firstWords.length > 0;
 
   // 1. Drop what must never be shown, and what the chosen goal leaves out.
   const usable = candidates.filter((c) => {
     if (delivered.has(c.id) || c.isLive || c.embeddable === false) return false;
+    if (titleHas(c, skipWords)) return false;
     const short = treatAsShort(c);
     if (rule.shorts === "only") return short;
     if (short && (rule.shorts === "never" || opts.hideShorts)) return false;
     if (rule.minSeconds != null && (c.durationSeconds == null || c.durationSeconds < rule.minSeconds)) return false;
+    if (rule.maxSeconds != null && (c.durationSeconds == null || c.durationSeconds > rule.maxSeconds)) return false;
     return true;
   });
 
@@ -88,58 +111,46 @@ export function buildFeed(candidates: readonly Candidate[], opts: FeedOptions): 
   const unique = [...byId.values()];
 
   const byGoal = (a: Candidate, b: Candidate) =>
-    preferred.size > 0 && isPreferred(a) !== isPreferred(b) ? (isPreferred(a) ? -1 : 1) : newestFirst(a, b);
-  const following = capPerSource(unique.filter((c) => c.reason === "following").sort(byGoal), perSource);
+    ordered && comesFirst(a) !== comesFirst(b) ? (comesFirst(a) ? -1 : 1) : newestFirst(a, b);
+  const following = capPerSource(unique.filter((c) => c.reason === "following").sort(byGoal), perSource).slice(0, maxFollowed);
+  if (following.length === 0) return [];
+  const pages = Math.ceil(following.length / perPage);
 
-  // 3. Extras, only as much as the person asked for.
-  const extrasAllowed = rule.suggestions === "as-set";
-  const discoveryBudget =
-    !extrasAllowed || opts.discovery === "off" ? 0 : Math.max(1, Math.round(maxItems * DISCOVERY_SHARE[opts.discovery]));
-  const trendingBudget = extrasAllowed && opts.trending ? Math.max(1, Math.round(maxItems * TRENDING_SHARE)) : 0;
+  // 3. Suggestions: a fixed number per page, only if the goal and the reader allow them.
+  const wanted =
+    rule.suggestions !== "as-set" || extraPerPage === 0
+      ? 0
+      : opts.separateSuggestions
+        ? Math.min(MAX_SEPARATE_SUGGESTIONS, extraPerPage * pages)
+        : extraPerPage * pages;
 
-  const followedSources = new Set(following.map((c) => c.sourceId));
-  // With a goal that names categories, a suggestion must belong to one of them.
-  const extraPool = unique.filter(
-    (c) => c.reason !== "following" && !followedSources.has(c.sourceId) && (preferred.size === 0 || isPreferred(c)),
-  );
-
-  const groups = new Map<string, Candidate[]>();
-  for (const c of extraPool) {
-    if (c.reason === "trending") continue;
-    const g = groups.get(c.reason) ?? [];
-    g.push(c);
-    groups.set(c.reason, g);
-  }
-  const discoveryGroups = [...groups.keys()].sort().map((k) => capPerSource(groups.get(k)!.sort(newestFirst), 1));
-  const discovery = discoveryBudget > 0 ? capPerSource(roundRobin(discoveryGroups, discoveryBudget * 2), 1).slice(0, discoveryBudget) : [];
-
-  const used = new Set(discovery.map((c) => c.id));
-  const usedSources = new Set(discovery.map((c) => c.sourceId));
-  const trending =
-    trendingBudget > 0
-      ? capPerSource(
-          extraPool.filter((c) => c.reason === "trending" && !used.has(c.id) && !usedSources.has(c.sourceId)).sort(newestFirst),
-          1,
-        ).slice(0, trendingBudget)
-      : [];
-
-  // Suggestions accompany your channels and never outnumber them. On a day
-  // with nothing new from the channels you follow there is no digest at all.
-  const extras = [...discovery, ...trending].slice(0, following.length);
-  const main = following.slice(0, Math.max(0, maxItems - extras.length));
-
-  // 4. Spread the extras evenly between the followed videos.
-  const out: FeedEntry[] = [];
-  const gap = Math.max(1, Math.ceil(main.length / (extras.length + 1)));
-  let e = 0;
-  main.forEach((c, i) => {
-    out.push({ id: c.id, reason: c.reason });
-    if ((i + 1) % gap === 0 && e < extras.length && i < main.length - 1) {
-      out.push({ id: extras[e].id, reason: extras[e].reason });
-      e++;
+  let extras: Candidate[] = [];
+  if (wanted > 0) {
+    const followedSources = new Set(following.map((c) => c.sourceId));
+    // With a goal that names categories, a suggestion must belong to one of them.
+    const pool = unique.filter(
+      (c) => c.reason !== "following" && !followedSources.has(c.sourceId) && (preferred.size === 0 || (c.categoryId != null && preferred.has(c.categoryId))),
+    );
+    const groups = new Map<string, Candidate[]>();
+    for (const c of pool) {
+      if (c.reason === "trending" && !opts.trending) continue;
+      const g = groups.get(c.reason) ?? [];
+      g.push(c);
+      groups.set(c.reason, g);
     }
-  });
-  for (; e < extras.length; e++) out.push({ id: extras[e].id, reason: extras[e].reason });
+    // One video per outside channel, and each source of suggestions gets its turn.
+    const turns = [...groups.keys()].sort().map((k) => capPerSource(groups.get(k)!.sort(newestFirst), 1));
+    extras = capPerSource(roundRobin(turns, wanted * 3), 1).slice(0, wanted);
+  }
 
-  return out.slice(0, maxItems);
+  // 4. Lay the pages out.
+  const out: FeedEntry[] = [];
+  for (let p = 0; p < pages; p++) {
+    for (const c of following.slice(p * perPage, (p + 1) * perPage)) out.push({ id: c.id, reason: c.reason, page: p + 1 });
+    if (!opts.separateSuggestions) {
+      for (const c of extras.slice(p * extraPerPage, (p + 1) * extraPerPage)) out.push({ id: c.id, reason: c.reason, page: p + 1 });
+    }
+  }
+  if (opts.separateSuggestions) for (const c of extras) out.push({ id: c.id, reason: c.reason, page: 0 });
+  return out;
 }

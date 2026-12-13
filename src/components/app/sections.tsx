@@ -1,3 +1,4 @@
+import { TimeField } from "@/components/app/TimeField";
 import { addSchedule, removeChannel, removeSchedule, saveTimes } from "@/app/(app)/actions";
 import { Field, Input, ToggleRow } from "@/components/ui";
 import { RowSubmit, SubmitButton } from "@/components/ui/pending";
@@ -117,7 +118,7 @@ export function ScheduleSection({ schedules, back }: { schedules: ScheduleItem[]
         <form action={addSchedule} className="flex flex-col gap-3 rounded-xl border border-line p-4">
           <input type="hidden" name="back" value={back} />
           <Field label="Add a time" hint="Your digest arrives within five minutes of this time.">
-            <Input type="time" name="time" required defaultValue={schedules.length === 0 ? "18:00" : "07:30"} className="time-field" />
+            <TimeField defaultValue={schedules.length === 0 ? "18:00" : "07:30"} />
           </Field>
           <details>
             <summary className="min-h-11 cursor-pointer py-2 text-sm text-muted">Only on some days</summary>
@@ -149,7 +150,7 @@ export function TimesForm({ profile, schedules }: { profile: Profile; schedules:
         <>
           {only ? <input type="hidden" name="schedule_id" value={only.id} /> : null}
           <Field label="Time of day" hint="Your digest arrives within five minutes of this time. You can add more times in Settings.">
-            <Input type="time" name="time" required defaultValue={only ? only.local_time.slice(0, 5) : "18:00"} className="time-field" />
+            <TimeField defaultValue={only ? only.local_time.slice(0, 5) : "18:00"} />
           </Field>
         </>
       ) : (

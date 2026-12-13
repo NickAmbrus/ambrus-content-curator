@@ -88,6 +88,7 @@ Deno.test("videoFacts maps a vertical 57 second video (shape taken from the live
     is_short: true,
     category_id: 27,
     chapters: null,
+    description: null,
   });
 });
 
@@ -98,13 +99,13 @@ Deno.test("videoFacts maps a normal video, an upcoming premiere and a blocked em
     status: { embeddable: true },
     player: { embedWidth: "1000", embedHeight: "563" },
   };
-  assertEquals(videoFacts(normal, false), { duration_seconds: 2980, is_live: false, embeddable: true, is_short: false, category_id: null, chapters: null });
+  assertEquals(videoFacts(normal, false), { duration_seconds: 2980, is_live: false, embeddable: true, is_short: false, category_id: null, chapters: null, description: null });
 
   const upcoming = { snippet: { liveBroadcastContent: "upcoming" }, contentDetails: {}, status: { embeddable: true }, player: {} };
-  assertEquals(videoFacts(upcoming, false), { duration_seconds: null, is_live: true, embeddable: true, is_short: false, category_id: null, chapters: null });
+  assertEquals(videoFacts(upcoming, false), { duration_seconds: null, is_live: true, embeddable: true, is_short: false, category_id: null, chapters: null, description: null });
 
   const blocked = { snippet: { liveBroadcastContent: "none" }, contentDetails: { duration: "PT5M" }, status: { embeddable: false } };
-  assertEquals(videoFacts(blocked, true), { duration_seconds: 300, is_live: false, embeddable: false, is_short: true, category_id: null, chapters: null });
+  assertEquals(videoFacts(blocked, true), { duration_seconds: 300, is_live: false, embeddable: false, is_short: true, category_id: null, chapters: null, description: null });
 });
 
 Deno.test("channelFacts picks the medium thumbnail, then the default one", () => {
