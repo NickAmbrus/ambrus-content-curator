@@ -56,6 +56,11 @@ export default function PrivacyPage() {
             </a>
             . The app does not ask for access to your YouTube or Google account.
           </p>
+          <p>
+            When you search, the app&apos;s server sends your search words to YouTube. YouTube sees the words and the app, and
+            does not see who searched. The app keeps the words and YouTube&apos;s answer for up to 7 days so the same search is
+            not asked twice. They are stored without a link to your account.
+          </p>
           <p>Information about videos and channels that came from YouTube is refreshed or deleted within 30 days.</p>
 
           <h2>Services that process data for the app</h2>

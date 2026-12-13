@@ -7,10 +7,10 @@ import { LinkSpinner } from "@/components/ui/pending";
 const TABS = [
   { href: "/home", label: "Curator", match: (p: string) => p.startsWith("/home") || p.startsWith("/f/") || p.startsWith("/onboarding") },
   { href: "/focus", label: "Focus Feed", match: (p: string) => p.startsWith("/focus") },
-  { href: "/search", label: "Search", match: (p: string) => p.startsWith("/search") || p.startsWith("/v/") },
+  { href: "/search", label: "Search", match: (p: string) => p.startsWith("/search") || p.startsWith("/v/") || p.startsWith("/y/") },
 ];
 
-/** The parts of the app side by side: Curator for YouTube digests, Focus Feed for the rest, and search in your channels. */
+/** The parts of the app side by side: Curator for YouTube digests, Focus Feed for the rest, and YouTube search. */
 export function AppNav() {
   const path = usePathname() ?? "";
   const settings = path.startsWith("/settings");

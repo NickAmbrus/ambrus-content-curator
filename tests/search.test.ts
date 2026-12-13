@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { normalizeQuery, searchPage, youtubeSearchUrl, type SearchResult } from "@/core/search";
+
+const video = (n: number, isShort = false): SearchResult => ({
+  id: `v${String(n).padStart(10, "0")}`,
+  title: `Video ${n}`,
+  channel: "Channel",
+  publishedAt: "2026-12-01T00:00:00Z",
+  duration: 600,
+  isShort,
+  description: null,
+  chapters: null,
+});
+
+describe("search", () => {
+  it("stores a search in one form", () => {
+    expect(normalizeQuery("  Alex   HORMOZI ")).toBe("alex hormozi");
+    expect(normalizeQuery(undefined)).toBe("");
+  });
+
+  it("shows the top 12 on two pages of 6", () => {
+    const results = Array.from({ length: 25 }, (_, i) => video(i));
+    const one = searchPage(results, false, 1);
+    expect(one).toMatchObject({ page: 1, pageCount: 2, total: 12 });
+    expect(one.items.map((r) => r.title)).toEqual(["Video 0", "Video 1", "Video 2", "Video 3", "Video 4", "Video 5"]);
+    const two = searchPage(results, false, 2);
+    expect(two.items[0].title).toBe("Video 6");
+    expect(two.items).toHaveLength(6);
+    expect(searchPage(results, false, 9).page).toBe(2);
+    expect(searchPage(results, false, Number.NaN).page).toBe(1);
+  });
+
+  it("leaves Shorts out for people who hide them and fills up from further down", () => {
+    const results = Array.from({ length: 25 }, (_, i) => video(i, i % 2 === 0));
+    const page = searchPage(results, true, 1);
+    expect(page.total).toBe(12);
+    expect(page.items[0].title).toBe("Video 1");
+    expect(searchPage(results, false, 1).items[0].title).toBe("Video 0");
+  });
+
+  it("has one page when there is little", () => {
+    expect(searchPage([video(1), video(2)], false, 2)).toMatchObject({ page: 1, pageCount: 1, total: 2 });
+    expect(searchPage([], false, 1)).toMatchObject({ pageCount: 1, total: 0 });
+  });
+
+  it("links to the same search on YouTube", () => {
+    expect(youtubeSearchUrl("alex hormozi & co")).toBe("https://www.youtube.com/results?search_query=alex%20hormozi%20%26%20co");
+  });
+});

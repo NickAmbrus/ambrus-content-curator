@@ -63,6 +63,15 @@ async function enrichItems(admin: Admin, cap: number) {
     if (live.error) throw new Error(`items select (live): ${live.error.message}`);
     items.push(...((live.data ?? []) as ItemRow[]));
   }
+  if (items.length < BATCH) {
+    // YouTube asks that stored details are refreshed within 30 days. Videos stay for up to 90, so the oldest details are read again.
+    const old = await admin.from("items").select(cols)
+      .lt("enriched_at", new Date(Date.now() - 25 * 24 * HOUR_MS).toISOString())
+      .order("enriched_at", { ascending: true }).limit(BATCH - items.length);
+    if (old.error) throw new Error(`items select (old): ${old.error.message}`);
+    const have = new Set(items.map((i) => i.id));
+    items.push(...((old.data ?? []) as ItemRow[]).filter((i) => !have.has(i.id)));
+  }
   out.picked = items.length;
   if (items.length === 0) return out;
 

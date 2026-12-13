@@ -42,7 +42,7 @@ Nothing here stops the app from working. Each point needs a decision or a step f
 
 1. **Donation link.** Done on 13 Dec 2026: ko-fi.com/nickambrus, shown on `/support`.
 2. **AI for custom goals.** Free for you only if each person pastes their own AI key. Say "add bring-your-own-key" if you want it next to the rule form.
-3. **Search across all of YouTube.** Possible within YouTube's free allowance of about 100 searches a day for the whole app. Say so if you want it with a visible daily counter.
+3. **Search across all of YouTube.** Done on 13 Dec 2026: top 12, two pages of 6, then "Continue on YouTube". 80 new searches a day for the whole app (`search_daily_cap` in the `app_config` table).
 
 ### Donation account (13 Dec 2026, evening). Done
 

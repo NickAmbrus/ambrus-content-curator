@@ -13,3 +13,6 @@ verify_jwt = false
 
 [functions.resolve-channel]
 verify_jwt = false
+
+[functions.search-youtube]
+verify_jwt = false

@@ -95,5 +95,5 @@ For anything that failed: the phone model, the iOS or Android version, which lin
 1. **Full screen button.** It is in the control row now. Press it, also in landscape. The video fills the screen.
 2. **Hiding controls.** While the video plays in full screen, the controls go away after a few seconds. Tap the thin strip at the bottom edge: they come back for 10 seconds. Tap the small icon at the right end of the strip: full screen ends.
 3. **Quick scroll.** Pick the Quick scroll goal. Scroll slowly: the video in the middle plays, the others stop. Press "Turn sound on" once. On an iPhone a later video may wait for a tap before it plays with sound. Next page is at the bottom.
-4. **Search.** Top bar, Search. Type a word from a video title of one of your channels.
+4. **Search.** Top bar, Search. Type anything, for example a channel name. You get 6 videos from YouTube, then "Next page (2 of 2)", then "Continue on YouTube".
 5. **Bigger digests.** A digest now has up to 100 videos on about 25 pages.

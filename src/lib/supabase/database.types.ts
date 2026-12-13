@@ -571,6 +571,25 @@ export type Database = {
         }
         Relationships: []
       }
+      search_cache: {
+        Row: {
+          fetched_at: string
+          query: string
+          results: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          fetched_at?: string
+          query: string
+          results: NonNullable<Json>
+        }
+        Update: {
+          fetched_at?: string
+          query?: string
+          results?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       source_similar: {
         Row: {
           created_at: string
