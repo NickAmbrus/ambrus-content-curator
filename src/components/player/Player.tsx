@@ -22,6 +22,11 @@ export interface YTPlayer {
   setPlaybackRate(rate: number): void;
   getIframe(): HTMLIFrameElement;
   destroy(): void;
+  /* Captions. These calls exist in the player but only answer once a video has started. */
+  loadModule(name: string): void;
+  unloadModule(name: string): void;
+  setOption(module: string, option: string, value: unknown): void;
+  getOption(module: string, option: string): unknown;
 }
 interface YTNamespace {
   Player: new (
@@ -36,6 +41,7 @@ interface YTNamespace {
         onReady?: () => void;
         onStateChange?: (e: { data: number }) => void;
         onError?: (e: { data: number }) => void;
+        onApiChange?: () => void;
       };
     },
   ) => YTPlayer;
@@ -95,6 +101,56 @@ function storedVolume(): number | null {
   }
 }
 
+const CAPTIONS_KEY = "curator.captions";
+function storedCaptions(): boolean {
+  try {
+    return window.localStorage.getItem(CAPTIONS_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** How long the controls stay in full screen after the last movement, tap or key. */
+const IDLE_MS = 5000;
+
+interface CaptionTrack {
+  languageCode: string;
+}
+function captionTracks(p: YTPlayer): CaptionTrack[] {
+  try {
+    const list = p.getOption("captions", "tracklist");
+    return Array.isArray(list) ? (list as CaptionTrack[]).filter((t) => typeof t?.languageCode === "string") : [];
+  } catch {
+    return [];
+  }
+}
+/** The reader's own language when the video has it, then English, then whatever there is. */
+function pickLanguage(tracks: CaptionTrack[]): string {
+  const mine = (typeof navigator !== "undefined" ? navigator.language : "en").toLowerCase();
+  const codes = tracks.map((t) => t.languageCode);
+  return (
+    codes.find((c) => c.toLowerCase() === mine) ??
+    codes.find((c) => c.toLowerCase().split("-")[0] === mine.split("-")[0]) ??
+    codes.find((c) => c.toLowerCase().startsWith("en")) ??
+    codes[0]
+  );
+}
+/**
+ * Pick the best caption language when the player lists several. Automatic captions are
+ * not in that list and show by themselves, so an empty list does not mean "no captions".
+ */
+function showCaptionTrack(p: YTPlayer): void {
+  const tracks = captionTracks(p);
+  if (tracks.length === 0) return;
+  const wanted = pickLanguage(tracks);
+  try {
+    const now = p.getOption("captions", "track") as CaptionTrack | undefined;
+    if (now?.languageCode !== wanted) p.setOption("captions", "track", { languageCode: wanted });
+  } catch {
+    /* the captions part is not loaded yet */
+  }
+}
+
 function storedRate(): number {
   try {
     const r = Number(window.localStorage.getItem(RATE_KEY));
@@ -150,10 +206,28 @@ export function Player({
   const [tapHint, setTapHint] = useState(false);
   const [refused, setRefused] = useState(false);
   const [controlsShown, setControlsShown] = useState(true);
+  const [captions, setCaptions] = useState(false);
+  const captionsRef = useRef(false);
   const statusRef = useRef<Status>("loading");
   useEffect(() => {
     statusRef.current = status;
   }, [status]);
+
+  // Captions can only be switched once a video has started, so the choice is applied at every start.
+  const applyCaptions = useCallback((on: boolean) => {
+    const p = player.current;
+    if (!p) return;
+    try {
+      if (!on) {
+        p.unloadModule("captions");
+        return;
+      }
+      p.loadModule("captions");
+      showCaptionTrack(p);
+    } catch {
+      /* this player has no captions part */
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -170,7 +244,7 @@ export function Player({
           host: PLAYER_HOST,
           width: "100%",
           height: "100%",
-          playerVars: { ...PLAYER_VARS, origin: window.location.origin },
+          playerVars: { ...PLAYER_VARS, origin: window.location.origin, ...(storedCaptions() ? { cc_load_policy: 1 } : {}) },
           events: {
             onReady: () => {
               if (cancelled) return;
@@ -184,7 +258,15 @@ export function Player({
               const wanted = storedRate();
               setRate(wanted);
               if (wanted !== 1) p.setPlaybackRate(wanted);
+              captionsRef.current = storedCaptions();
+              setCaptions(captionsRef.current);
               setStatus("ready");
+            },
+            onApiChange: () => {
+              // The captions part reports here once it has loaded its list of languages.
+              const p = player.current;
+              if (cancelled || !p || !captionsRef.current) return;
+              showCaptionTrack(p);
             },
             onStateChange: (e) => {
               if (cancelled) return;
@@ -196,6 +278,7 @@ export function Player({
                 if (wanted !== 1) p.setPlaybackRate(wanted);
                 setTapHint(false);
                 setDuration(p.getDuration() || 0);
+                applyCaptions(captionsRef.current);
                 setStatus("playing");
               } else if (e.data === 2) setStatus("paused");
               else if (e.data === 3) setStatus("buffering");
@@ -231,7 +314,7 @@ export function Player({
       player.current = null;
       host.replaceChildren();
     };
-  }, [videoId, title]);
+  }, [videoId, title, applyCaptions]);
 
   // Keep the time display moving while the video plays.
   useEffect(() => {
@@ -275,6 +358,19 @@ export function Player({
       setMuted(true);
     }
   }, []);
+
+  const toggleCaptions = useCallback(() => {
+    const next = !captionsRef.current;
+    captionsRef.current = next;
+    setCaptions(next);
+    try {
+      window.localStorage.setItem(CAPTIONS_KEY, next ? "1" : "0");
+    } catch {
+      /* private browsing: the choice lasts for this video only */
+    }
+    const st = statusRef.current;
+    if (st === "playing" || st === "paused" || st === "buffering") applyCaptions(next);
+  }, [applyCaptions]);
 
   const changeVolume = useCallback((v: number) => {
     const p = player.current;
@@ -356,22 +452,20 @@ export function Player({
   const playingNow = status === "playing" || status === "buffering";
   useEffect(() => {
     if (!big || !playingNow) return;
-    let timer = window.setTimeout(() => setControlsShown(false), 3500);
-    const wake = (ms: number) => {
+    let timer = window.setTimeout(() => setControlsShown(false), IDLE_MS);
+    const wake = () => {
       setControlsShown(true);
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setControlsShown(false), ms);
+      timer = window.setTimeout(() => setControlsShown(false), IDLE_MS);
     };
-    const onMove = () => wake(3500);
-    const onPress = () => wake(10_000);
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerdown", onPress);
-    window.addEventListener("keydown", onPress);
+    window.addEventListener("pointermove", wake);
+    window.addEventListener("pointerdown", wake);
+    window.addEventListener("keydown", wake);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerdown", onPress);
-      window.removeEventListener("keydown", onPress);
+      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("keydown", wake);
       setControlsShown(true);
     };
   }, [big, playingNow]);
@@ -523,10 +617,22 @@ export function Player({
                   className="h-8 min-w-0 flex-1 accent-[var(--accent)]"
                 />
               </label>
+              <button
+                type="button"
+                onClick={toggleCaptions}
+                disabled={!controlsReady}
+                aria-pressed={captions}
+                className={`inline-flex min-h-12 items-center justify-center rounded-xl border px-4 font-medium disabled:opacity-50 ${
+                  captions ? "border-accent bg-accent text-white" : "border-line bg-surface hover:bg-surface-2"
+                }`}
+              >
+                {captions ? "Captions on" : "Captions off"}
+              </button>
               <Button variant="secondary" onClick={toggleFullscreen} disabled={!controlsReady}>
                 {big ? "Exit full screen" : "Full screen"}
               </Button>
             </div>
+
             {refused && fill ? (
               <p className="mt-2 text-sm text-muted">
                 Your browser did not allow full screen, so the video fills the window. F11 hides the browser bars too.

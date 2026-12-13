@@ -97,3 +97,5 @@ For anything that failed: the phone model, the iOS or Android version, which lin
 3. **Quick scroll.** Pick the Quick scroll goal. Scroll slowly: the video in the middle plays, the others stop. Press "Turn sound on" once. On an iPhone a later video may wait for a tap before it plays with sound. Next page is at the bottom.
 4. **Search.** Top bar, Search. Type anything, for example a channel name. You get 6 videos from YouTube, then "Next page (2 of 2)", then "Continue on YouTube".
 5. **Bigger digests.** A digest now has up to 100 videos on about 25 pages.
+6. **Captions.** In the control row press "Captions off". It turns to "Captions on" and the text appears on the video. The next video starts with captions too.
+7. **Full screen idle time.** In full screen the controls shrink to the strip 5 seconds after your last tap.
