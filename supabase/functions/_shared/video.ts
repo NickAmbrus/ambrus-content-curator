@@ -57,17 +57,63 @@ export function isLiveFlag(liveBroadcastContent: unknown): boolean {
 // deno-lint-ignore no-explicit-any
 type Json = any;
 
+export interface Chapter {
+  /** Where the chapter starts, in seconds. */
+  t: number;
+  title: string;
+}
+
+const STAMP = "[\\[(]?((?:\\d{1,2}:)?\\d{1,2}:\\d{2})[\\])]?";
+const STAMP_FIRST = new RegExp(`^[\\s\\-–—•*▶►➤➡]*${STAMP}[\\s\\-–—:|.]*(.+?)\\s*$`);
+const STAMP_LAST = new RegExp(`^(.+?)[\\s\\-–—:|]*${STAMP}\\s*$`);
+
+function stampSeconds(stamp: string): number {
+  return stamp.split(":").map(Number).reduce((total, part) => total * 60 + part, 0);
+}
+
+/**
+ * Chapters as YouTube itself reads them: timestamp lines in the description,
+ * the first at 0:00, at least three, in rising order. Null when there are none.
+ */
+export function parseChapters(description: unknown, durationSeconds: number | null): Chapter[] | null {
+  if (typeof description !== "string" || !description) return null;
+  const out: Chapter[] = [];
+  for (const line of description.split(/\r?\n/)) {
+    if (line.length > 300) continue;
+    const first = STAMP_FIRST.exec(line);
+    const last = first ? null : STAMP_LAST.exec(line);
+    const stamp = first?.[1] ?? last?.[2];
+    const rawTitle = first?.[2] ?? last?.[1];
+    if (!stamp || !rawTitle) continue;
+    const t = stampSeconds(stamp);
+    const title = rawTitle.replace(/^[\s\-–—:|.]+|[\s\-–—:|]+$/g, "").slice(0, 120);
+    if (!title) continue;
+    if (out.length === 0 && t !== 0) continue; // the list has to start at 0:00
+    if (out.length > 0 && t <= out[out.length - 1].t) continue;
+    if (durationSeconds != null && durationSeconds > 0 && t >= durationSeconds) continue;
+    out.push({ t, title });
+    if (out.length >= 100) break;
+  }
+  return out.length >= 3 ? out : null;
+}
+
 export interface VideoFacts {
   duration_seconds: number | null;
   is_live: boolean;
   embeddable: boolean;
   is_short: boolean;
+  /** YouTube's category number, for example 27 for Education. */
+  category_id: number | null;
+  chapters: Chapter[] | null;
 }
 
 /** Turn one videos.list resource into the columns enrichment writes. */
 export function videoFacts(resource: Json, rssShort: boolean): VideoFacts {
   const duration = parseIsoDuration(resource?.contentDetails?.duration);
+  const category = Number(resource?.snippet?.categoryId);
   return {
+    category_id: Number.isInteger(category) && category > 0 ? category : null,
+    chapters: parseChapters(resource?.snippet?.description, duration),
     duration_seconds: duration,
     is_live: isLiveFlag(resource?.snippet?.liveBroadcastContent),
     embeddable: resource?.status?.embeddable === true,

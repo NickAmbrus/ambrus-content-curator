@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { removePushSubscription, savePushSubscription, sendTestPush } from "@/app/(app)/actions";
 import { Button } from "@/components/ui";
+import { Spinner } from "@/components/ui/pending";
 
 type State = "checking" | "unsupported" | "needs_install" | "off" | "blocked" | "on";
 
@@ -117,7 +118,14 @@ export function PushControls({ vapidKey }: { vapidKey: string }) {
       ) : null}
       {state === "off" ? (
         <Button onClick={enable} disabled={busy} variant="secondary">
-          {busy ? "One moment" : "Turn on notifications on this device"}
+          {busy ? (
+            <>
+              <Spinner />
+              One moment
+            </>
+          ) : (
+            "Turn on notifications on this device"
+          )}
         </Button>
       ) : null}
       {state === "on" ? (

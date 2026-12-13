@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { FeedCardItem } from "@/adapters/types";
 import { thumbnailUrl } from "@/adapters/youtube";
+import { LinkCover } from "@/components/ui/pending";
 import { formatDuration, reasonLabel, timeAgo } from "@/lib/format";
 
 export function VideoCard({
@@ -37,6 +38,7 @@ export function VideoCard({
               {duration}
             </span>
           ) : null}
+          <LinkCover />
         </span>
         <span className="min-w-0 flex-1">
           <span className={`line-clamp-3 font-medium leading-snug ${item.opened ? "text-muted" : ""}`}>{item.title}</span>

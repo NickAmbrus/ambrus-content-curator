@@ -26,11 +26,14 @@ Notifications (needs iOS 16.4 or newer, and only works in the installed app)
 
 Digest and player
 
+- [ ] Every tap shows that it was received: a spinner, a bar at the top edge, or a dimmed card.
 - [ ] The digest shows pages with a "Next page" button. Scrolling past the end loads nothing.
 - [ ] The last page says "You're done".
 - [ ] Open a video. Tap Play. The video plays inside the page (it does not jump to the YouTube app or to full screen by itself).
 - [ ] If the first tap on Play does nothing, tap the video picture once. Tell me if this happens.
-- [ ] Pause, −10s, +10s, the seek bar, Mute and Speed all work.
+- [ ] Pause, back 10, forward 10, the seek line and the sound button all work.
+- [ ] The five speed buttons (1× to 2×) each work with one tap.
+- [ ] On a video with chapters, the chapter list is under the video and tapping a chapter jumps there.
 - [ ] "Full screen" works, or shows a hint to turn the phone sideways. Tell me which.
 - [ ] Turn the phone sideways. The video fills the width.
 - [ ] Let a short video finish (or drag the seek bar to the end). "Video finished" appears and nothing else starts.

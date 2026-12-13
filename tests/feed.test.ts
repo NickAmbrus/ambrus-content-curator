@@ -137,3 +137,50 @@ describe("buildFeed", () => {
     expect(positions[1] - positions[0]).toBeGreaterThan(1);
   });
 });
+
+describe("buildFeed with a feed goal", () => {
+  const opts = (mode: FeedOptions["mode"], over: Partial<FeedOptions> = {}): FeedOptions => ({ ...base, mode, ...over });
+
+  it("Teach me keeps long videos only and puts education first", () => {
+    const vlog = video({ hoursAgo: 1, durationSeconds: 900, categoryId: 22 });
+    const lesson = video({ hoursAgo: 5, durationSeconds: 1200, categoryId: 27 });
+    const brief = video({ hoursAgo: 2, durationSeconds: 300, categoryId: 27 });
+    const unknown = video({ hoursAgo: 3, durationSeconds: null, categoryId: 27 });
+    expect(buildFeed([vlog, lesson, brief, unknown], opts("learn")).map((e) => e.id)).toEqual([lesson.id, vlog.id]);
+  });
+
+  it("Teach me only accepts suggestions from its own categories", () => {
+    const mine = video({ durationSeconds: 900, categoryId: 27 });
+    const science = video({ reason: "similar", durationSeconds: 900, categoryId: 28 });
+    const comedy = video({ reason: "similar", durationSeconds: 900, categoryId: 23 });
+    const ids = buildFeed([mine, science, comedy], opts("learn", { discovery: "medium" })).map((e) => e.id);
+    expect(ids).toContain(science.id);
+    expect(ids).not.toContain(comedy.id);
+  });
+
+  it("Keep me company wants 20 minutes or more and no suggestions", () => {
+    const podcast = video({ durationSeconds: 3600 });
+    const clip = video({ durationSeconds: 600 });
+    const suggested = video({ reason: "similar", durationSeconds: 3600 });
+    expect(buildFeed([podcast, clip, suggested], opts("company", { discovery: "medium" })).map((e) => e.id)).toEqual([podcast.id]);
+  });
+
+  it("Quick scroll shows Shorts only, even when Shorts are hidden elsewhere", () => {
+    const short = video({ isShort: true, durationSeconds: 40 });
+    const long = video({ durationSeconds: 900 });
+    const suggestedShort = video({ reason: "similar", isShort: true, durationSeconds: 30 });
+    const ids = buildFeed([short, long, suggestedShort], opts("scroll", { hideShorts: true, discovery: "medium" })).map((e) => e.id);
+    expect(ids).toEqual([short.id]);
+  });
+
+  it("Entertain me never includes Shorts, whatever the Shorts switch says", () => {
+    const short = video({ isShort: true, durationSeconds: 170 });
+    const film = video({ durationSeconds: 400, categoryId: 1 });
+    expect(buildFeed([short, film], opts("entertain", { hideShorts: false })).map((e) => e.id)).toEqual([film.id]);
+  });
+
+  it("Everything new behaves exactly as before", () => {
+    const items = Array.from({ length: 6 }, () => video());
+    expect(buildFeed(items, opts("all"))).toEqual(buildFeed(items, base));
+  });
+});

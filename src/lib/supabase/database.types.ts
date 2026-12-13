@@ -257,6 +257,8 @@ export type Database = {
       }
       items: {
         Row: {
+          category_id: number | null
+          chapters: Json | null
           duration_seconds: number | null
           embeddable: boolean | null
           enrich_attempts: number
@@ -275,6 +277,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          category_id?: number | null
+          chapters?: Json | null
           duration_seconds?: number | null
           embeddable?: boolean | null
           enrich_attempts?: number
@@ -292,6 +296,8 @@ export type Database = {
           title: string
         }
         Update: {
+          category_id?: number | null
+          chapters?: Json | null
           duration_seconds?: number | null
           embeddable?: boolean | null
           enrich_attempts?: number
@@ -377,6 +383,7 @@ export type Database = {
           daily_minutes: number | null
           discovery: string
           email_digest: boolean
+          feed_mode: string
           hide_shorts: boolean
           max_items: number
           onboarded_at: string | null
@@ -385,6 +392,7 @@ export type Database = {
           region: string
           subreddits: string[]
           timezone: string
+          timezone_auto: boolean
           trending: boolean
           updated_at: string
           user_id: string
@@ -395,6 +403,7 @@ export type Database = {
           daily_minutes?: number | null
           discovery?: string
           email_digest?: boolean
+          feed_mode?: string
           hide_shorts?: boolean
           max_items?: number
           onboarded_at?: string | null
@@ -403,6 +412,7 @@ export type Database = {
           region?: string
           subreddits?: string[]
           timezone?: string
+          timezone_auto?: boolean
           trending?: boolean
           updated_at?: string
           user_id: string
@@ -412,6 +422,7 @@ export type Database = {
           daily_minutes?: number | null
           discovery?: string
           email_digest?: boolean
+          feed_mode?: string
           hide_shorts?: boolean
           max_items?: number
           onboarded_at?: string | null
@@ -420,6 +431,7 @@ export type Database = {
           region?: string
           subreddits?: string[]
           timezone?: string
+          timezone_auto?: boolean
           trending?: boolean
           updated_at?: string
           user_id?: string
@@ -709,6 +721,7 @@ export type Database = {
       digest_candidates: {
         Args: { p_since: string; p_user: string }
         Returns: {
+          category_id: number
           duration_seconds: number
           embeddable: boolean
           id: string

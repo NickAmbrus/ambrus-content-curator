@@ -70,7 +70,7 @@ export function FeedView({
         <>
           {linkCards && linkCards.length > 0 ? (
             <section className="mt-8">
-              <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-muted">Reddit, if you want it</h2>
+              <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-muted">Reddit</h2>
               <ul className="flex flex-col gap-2">
                 {linkCards.map((l) => (
                   <li key={l.href}>
@@ -91,7 +91,7 @@ export function FeedView({
 
           <Card className="mt-8 text-center">
             <p className="text-xl font-semibold">You&apos;re done</p>
-            <p className="mt-1 text-muted">That was everything in this digest. There is nothing more to load.</p>
+            <p className="mt-1 text-muted">That was everything in this digest.</p>
             {doneNote ? <p className="mt-3 text-sm text-muted">{doneNote}</p> : null}
             {doneAction ? <div className="mt-4 flex justify-center">{doneAction}</div> : null}
           </Card>

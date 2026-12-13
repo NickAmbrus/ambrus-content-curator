@@ -1,5 +1,6 @@
 import { buildFeed } from "@/core/feed";
 import { budgetState, type BudgetState } from "@/core/budget";
+import { isFeedMode } from "@/core/modes";
 import { localDateString } from "@/core/schedule";
 import type { Candidate, DiscoveryLevel, FeedEntry, Reason } from "@/core/types";
 import type { Db, Profile } from "./supabase/server";
@@ -53,6 +54,7 @@ export async function createDigest(
     rssShort: r.rss_short,
     isLive: r.is_live,
     embeddable: r.embeddable,
+    categoryId: r.category_id,
     reason: r.reason as Reason,
   }));
 
@@ -61,6 +63,7 @@ export async function createDigest(
     maxItems: profile.max_items,
     discovery: profile.discovery as DiscoveryLevel,
     trending: profile.trending,
+    mode: isFeedMode(profile.feed_mode) ? profile.feed_mode : "all",
   });
   if (entries.length === 0) return { feedId: null, entries, alreadyExisted: false };
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  firstDue,
   currentSlot,
   isTooLate,
   isValidTimeZone,
@@ -102,5 +103,26 @@ describe("scheduling", () => {
     const rule = { localTime: "18:00", weekdays: everyDay };
     expect(iso(nextDue(rule, "America/New_York", new Date("2027-03-13T12:00:00Z")))).toBe("2027-03-13T23:00:00.000Z");
     expect(iso(nextDue(rule, "America/New_York", new Date("2027-03-14T12:00:00Z")))).toBe("2027-03-14T22:00:00.000Z");
+  });
+});
+
+describe("firstDue", () => {
+  const rule = { localTime: "10:47", weekdays: [1, 2, 3, 4, 5, 6, 7] };
+  const tz = "Europe/Budapest";
+
+  it("treats the minute that is just passing as now", () => {
+    // 10:47:40 in Budapest (UTC+1 in December)
+    const now = new Date("2026-12-13T09:47:40Z");
+    expect(firstDue(rule, tz, now)?.toISOString()).toBe("2026-12-13T09:47:00.000Z");
+  });
+
+  it("moves to the next day once the time is clearly over", () => {
+    const now = new Date("2026-12-13T09:55:00Z");
+    expect(firstDue(rule, tz, now)?.toISOString()).toBe("2026-12-14T09:47:00.000Z");
+  });
+
+  it("keeps a time later today", () => {
+    const now = new Date("2026-12-13T08:00:00Z");
+    expect(firstDue(rule, tz, now)?.toISOString()).toBe("2026-12-13T09:47:00.000Z");
   });
 });

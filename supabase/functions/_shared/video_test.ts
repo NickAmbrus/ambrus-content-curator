@@ -4,6 +4,7 @@ import {
   classifyShort,
   featuredChannelIds,
   isLiveFlag,
+  parseChapters,
   parseIsoDuration,
   toDimension,
   videoFacts,
@@ -75,7 +76,7 @@ Deno.test("isLiveFlag is true for live and upcoming only", () => {
 Deno.test("videoFacts maps a vertical 57 second video (shape taken from the live API)", () => {
   const resource = {
     id: "34zsuyQn_W0",
-    snippet: { liveBroadcastContent: "none" },
+    snippet: { liveBroadcastContent: "none", categoryId: "27" },
     contentDetails: { duration: "PT57S" },
     status: { embeddable: true },
     player: { embedHtml: "<iframe></iframe>", embedWidth: "563", embedHeight: "1000" },
@@ -85,6 +86,8 @@ Deno.test("videoFacts maps a vertical 57 second video (shape taken from the live
     is_live: false,
     embeddable: true,
     is_short: true,
+    category_id: 27,
+    chapters: null,
   });
 });
 
@@ -95,13 +98,13 @@ Deno.test("videoFacts maps a normal video, an upcoming premiere and a blocked em
     status: { embeddable: true },
     player: { embedWidth: "1000", embedHeight: "563" },
   };
-  assertEquals(videoFacts(normal, false), { duration_seconds: 2980, is_live: false, embeddable: true, is_short: false });
+  assertEquals(videoFacts(normal, false), { duration_seconds: 2980, is_live: false, embeddable: true, is_short: false, category_id: null, chapters: null });
 
   const upcoming = { snippet: { liveBroadcastContent: "upcoming" }, contentDetails: {}, status: { embeddable: true }, player: {} };
-  assertEquals(videoFacts(upcoming, false), { duration_seconds: null, is_live: true, embeddable: true, is_short: false });
+  assertEquals(videoFacts(upcoming, false), { duration_seconds: null, is_live: true, embeddable: true, is_short: false, category_id: null, chapters: null });
 
   const blocked = { snippet: { liveBroadcastContent: "none" }, contentDetails: { duration: "PT5M" }, status: { embeddable: false } };
-  assertEquals(videoFacts(blocked, true), { duration_seconds: 300, is_live: false, embeddable: false, is_short: true });
+  assertEquals(videoFacts(blocked, true), { duration_seconds: 300, is_live: false, embeddable: false, is_short: true, category_id: null, chapters: null });
 });
 
 Deno.test("channelFacts picks the medium thumbnail, then the default one", () => {
@@ -146,4 +149,44 @@ Deno.test("featuredChannelIds reads multiplechannels sections only, without repe
   assertEquals(featuredChannelIds(sections, own), [a, b, "UCcccccccccccccccccccccc"]);
   assertEquals(featuredChannelIds(sections, own, 2), [a, b]);
   assertEquals(featuredChannelIds([], own), []);
+});
+
+Deno.test("parseChapters reads the timestamp list of a description", () => {
+  const description = [
+    "In this video we cover a lot.",
+    "",
+    "0:00 Intro",
+    "1:35 - Why it matters",
+    "(12:04) The method",
+    "1:02:10 | Questions",
+    "",
+    "Follow me: https://example.com",
+  ].join("\n");
+  assertEquals(parseChapters(description, 4000), [
+    { t: 0, title: "Intro" },
+    { t: 95, title: "Why it matters" },
+    { t: 724, title: "The method" },
+    { t: 3730, title: "Questions" },
+  ]);
+});
+
+Deno.test("parseChapters accepts the time after the title", () => {
+  assertEquals(parseChapters("Intro 0:00\nPart one - 2:00\nPart two [5:30]", 900), [
+    { t: 0, title: "Intro" },
+    { t: 120, title: "Part one" },
+    { t: 330, title: "Part two" },
+  ]);
+});
+
+Deno.test("parseChapters needs a start at 0:00, three entries and rising times", () => {
+  assertEquals(parseChapters("1:00 One\n2:00 Two\n3:00 Three", 900), null);
+  assertEquals(parseChapters("0:00 One\n2:00 Two", 900), null);
+  assertEquals(parseChapters("no times here", 900), null);
+  assertEquals(parseChapters(undefined, 900), null);
+  // A time that goes backwards or lies beyond the end is skipped.
+  assertEquals(parseChapters("0:00 A\n5:00 B\n3:00 C\n6:00 D\n20:00 E", 900), [
+    { t: 0, title: "A" },
+    { t: 300, title: "B" },
+    { t: 360, title: "D" },
+  ]);
 });

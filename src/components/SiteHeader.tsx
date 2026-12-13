@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LinkSpinner } from "@/components/ui/pending";
 
 /** Quiet top bar: the name on the left, at most one or two plain links on the right. */
 export function SiteHeader({ homeHref = "/", children }: { homeHref?: string; children?: ReactNode }) {
@@ -17,7 +18,8 @@ export function SiteHeader({ homeHref = "/", children }: { homeHref?: string; ch
 
 export function HeaderLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex min-h-11 items-center rounded-lg px-3 text-muted hover:bg-surface-2 hover:text-text">
+    <Link href={href} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-muted hover:bg-surface-2 hover:text-text">
+      <LinkSpinner className="size-4" />
       {children}
     </Link>
   );

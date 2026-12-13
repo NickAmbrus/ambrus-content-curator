@@ -129,6 +129,17 @@ export function nextDue(rule: ScheduleRule, tz: string, after: Date): Date | nul
   return null;
 }
 
+/**
+ * When a time that was just saved should first fire. Someone who types the
+ * current minute means "now", so a moment that passed less than `graceMs` ago
+ * still counts and is picked up by the next delivery run.
+ */
+export function firstDue(rule: ScheduleRule, tz: string, now: Date, graceMs: number = 3 * 60 * 1000): Date | null {
+  const slot = currentSlot(rule, tz, now);
+  if (slot && now.getTime() - slot.dueAt.getTime() <= graceMs) return slot.dueAt;
+  return nextDue(rule, tz, now);
+}
+
 /** The most recent scheduled moment at or before `now` (within the last week). */
 export function currentSlot(rule: ScheduleRule, tz: string, now: Date): Slot | null {
   const base = localParts(now, tz);

@@ -1,21 +1,23 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { completeOnboarding } from "@/app/(app)/actions";
 import { InstallHelp } from "@/components/app/InstallHelp";
 import { PushControls } from "@/components/app/PushControls";
-import { ChannelsSection, ReadingForm, ScheduleSection } from "@/components/app/sections";
-import { Button, LinkButton, Notice, PageShell, PageTitle, SectionTitle, ToggleRow } from "@/components/ui";
+import { ChannelsSection, TimesForm } from "@/components/app/sections";
+import { LinkButton, Notice, PageShell, PageTitle, SectionTitle, ToggleRow } from "@/components/ui";
+import { SubmitButton } from "@/components/ui/pending";
 import { createClient, getProfile, requireUser } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Set up" };
 
 const ERRORS: Record<string, string> = {
-  need_time: "Add at least one digest time before you finish.",
+  need_time: "Choose a digest time before you finish.",
   time: "Please choose a time.",
   days: "Choose at least one day.",
   duplicate: "You already have a digest at that time.",
   max_times: "You can have up to 3 digest times.",
   timezone: "That timezone was not recognised.",
-  daily_minutes: "The daily limit must be between 5 and 600 minutes, or empty.",
+  daily_minutes: "The daily limit must be between 1 and 600 minutes, or empty.",
   save: "That could not be saved. Please try again.",
 };
 
@@ -28,7 +30,6 @@ export default async function OnboardingPage({
   const user = await requireUser();
   const profile = await getProfile();
   const supabase = await createClient();
-  const step = sp.step === "2" ? 2 : sp.step === "3" ? 3 : 1;
   const error = typeof sp.err === "string" ? ERRORS[sp.err] : undefined;
 
   const [{ data: follows }, { data: schedules }] = await Promise.all([
@@ -36,6 +37,14 @@ export default async function OnboardingPage({
     supabase.from("schedules").select("id, local_time, weekdays").eq("user_id", user.id).order("local_time"),
   ]);
   const channels = (follows ?? []).flatMap((f) => (f.sources ? [f.sources] : []));
+
+  // Someone who comes back later continues where they stopped.
+  // The step is always written into the address, so a screen that refreshes itself stays on its step.
+  if (sp.step !== "1" && sp.step !== "2" && sp.step !== "3") {
+    const resume = channels.length === 0 ? 1 : (schedules ?? []).length === 0 ? 2 : 3;
+    redirect(`/onboarding?step=${resume}`);
+  }
+  const step = Number(sp.step);
 
   if (!profile) {
     return (
@@ -61,10 +70,10 @@ export default async function OnboardingPage({
           <PageTitle sub="Only these channels appear in your digests. You can change them any time.">
             Which channels do you want to hear from?
           </PageTitle>
-          <ChannelsSection channels={channels} back="/onboarding" />
+          <ChannelsSection channels={channels} back="/onboarding?step=1" />
           <div className="mt-8">
             <LinkButton href="/onboarding?step=2" full>
-              {channels.length > 0 ? "Next: choose your times" : "Skip for now"}
+              {channels.length > 0 ? "Next: choose your time" : "Skip for now"}
             </LinkButton>
           </div>
         </>
@@ -72,14 +81,10 @@ export default async function OnboardingPage({
 
       {step === 2 ? (
         <>
-          <PageTitle sub="New videos wait until then. Between digests there is nothing to check.">
-            When should your digest arrive?
-          </PageTitle>
-          <ScheduleSection schedules={schedules ?? []} back="/onboarding?step=2" />
-          <SectionTitle>Your limits</SectionTitle>
-          <ReadingForm profile={profile} back="/onboarding?step=3" submitLabel="Save and continue" compact />
+          <PageTitle sub="New videos wait until then.">When should your digest arrive?</PageTitle>
+          <TimesForm profile={profile} schedules={schedules ?? []} />
           <div className="mt-3">
-            <LinkButton href="/onboarding" variant="quiet" full>
+            <LinkButton href="/onboarding?step=1" variant="quiet" full>
               Back to channels
             </LinkButton>
           </div>
@@ -88,10 +93,8 @@ export default async function OnboardingPage({
 
       {step === 3 ? (
         <>
-          <PageTitle sub="So a digest can tell you when it is ready. Both parts are optional.">
-            How should it reach you?
-          </PageTitle>
-          <SectionTitle>1. Put the app on your home screen</SectionTitle>
+          <PageTitle sub="All three are optional.">How should a digest reach you?</PageTitle>
+          <SectionTitle>1. On your phone&apos;s home screen</SectionTitle>
           <InstallHelp />
           <SectionTitle>2. Notifications on this device</SectionTitle>
           <PushControls vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
@@ -105,14 +108,14 @@ export default async function OnboardingPage({
               hint={`Sent to ${user.email}. It lists the titles and links to the digest.`}
             />
             <div className="mt-6">
-              <Button type="submit" full>
+              <SubmitButton full pendingLabel="Finishing" progress={{ label: "Setting up your digests", seconds: 4 }}>
                 Finish
-              </Button>
+              </SubmitButton>
             </div>
           </form>
           <div className="mt-3">
             <LinkButton href="/onboarding?step=2" variant="quiet" full>
-              Back to times
+              Back to the time
             </LinkButton>
           </div>
         </>

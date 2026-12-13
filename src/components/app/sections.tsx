@@ -1,5 +1,6 @@
-import { addSchedule, removeChannel, removeSchedule, savePreferences } from "@/app/(app)/actions";
-import { Button, Field, Input, ToggleRow } from "@/components/ui";
+import { addSchedule, removeChannel, removeSchedule, saveTimes } from "@/app/(app)/actions";
+import { Field, Input, ToggleRow } from "@/components/ui";
+import { RowSubmit, SubmitButton } from "@/components/ui/pending";
 import type { Profile } from "@/lib/supabase/server";
 import { AddChannelsForm } from "./AddChannelsForm";
 import { TimezoneSelect } from "./TimezoneSelect";
@@ -15,25 +16,28 @@ export interface FollowedChannel {
 export function ChannelsSection({ channels, back }: { channels: FollowedChannel[]; back: string }) {
   return (
     <div className="flex flex-col gap-5">
-      <AddChannelsForm />
+      <AddChannelsForm startOpen={channels.length === 0} />
       {channels.length > 0 ? (
-        <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
-          {channels.map((c) => (
-            <li key={c.id} className="flex min-h-12 items-center justify-between gap-3 px-4 py-1">
-              <span className="min-w-0">
-                <span className="block truncate font-medium">{c.title}</span>
-                {c.handle ? <span className="block truncate text-sm text-muted">{c.handle}</span> : null}
-              </span>
-              <form action={removeChannel}>
-                <input type="hidden" name="source_id" value={c.id} />
-                <input type="hidden" name="back" value={back} />
-                <button type="submit" className="min-h-11 rounded-lg px-3 text-sm text-muted hover:bg-surface-2 hover:text-text">
-                  Remove
-                </button>
-              </form>
-            </li>
-          ))}
-        </ul>
+        <details className="rounded-xl border border-line bg-surface" open={channels.length <= 8}>
+          <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">
+            You follow {channels.length} {channels.length === 1 ? "channel" : "channels"}
+          </summary>
+          <ul className="flex flex-col divide-y divide-line border-t border-line">
+            {channels.map((c) => (
+              <li key={c.id} className="flex min-h-12 items-center justify-between gap-3 px-4 py-1">
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{c.title}</span>
+                  {c.handle ? <span className="block truncate text-sm text-muted">{c.handle}</span> : null}
+                </span>
+                <form action={removeChannel}>
+                  <input type="hidden" name="source_id" value={c.id} />
+                  <input type="hidden" name="back" value={back} />
+                  <RowSubmit>Remove</RowSubmit>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </details>
       ) : (
         <p className="text-sm text-muted">You do not follow any channels yet.</p>
       )}
@@ -57,27 +61,54 @@ export interface ScheduleItem {
   weekdays: number[];
 }
 
+function DayBoxes({ chosen }: { chosen?: number[] }) {
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-medium">On these days</legend>
+      <div className="flex flex-wrap gap-2">
+        {DAYS.map((d, i) => (
+          <label key={d} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3">
+            <input
+              type="checkbox"
+              name="weekdays"
+              value={i + 1}
+              defaultChecked={chosen ? chosen.includes(i + 1) : true}
+              className="size-4 accent-[var(--accent)]"
+            />
+            <span className="text-sm">{d}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function ScheduleList({ schedules, back }: { schedules: ScheduleItem[]; back: string }) {
+  return (
+    <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
+      {schedules.map((s) => (
+        <li key={s.id} className="flex min-h-12 items-center justify-between gap-3 px-4 py-1">
+          <span>
+            <span className="font-medium">{s.local_time.slice(0, 5)}</span>
+            <span className="text-muted"> · {describeDays(s.weekdays)}</span>
+          </span>
+          <form action={removeSchedule}>
+            <input type="hidden" name="schedule_id" value={s.id} />
+            <input type="hidden" name="back" value={back} />
+            <RowSubmit>Remove</RowSubmit>
+          </form>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Settings: the list of digest times, and a form that adds one. */
 export function ScheduleSection({ schedules, back }: { schedules: ScheduleItem[]; back: string }) {
   return (
     <div className="flex flex-col gap-5">
       {schedules.length > 0 ? (
-        <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
-          {schedules.map((s) => (
-            <li key={s.id} className="flex min-h-12 items-center justify-between gap-3 px-4 py-1">
-              <span>
-                <span className="font-medium">{s.local_time.slice(0, 5)}</span>
-                <span className="text-muted"> · {describeDays(s.weekdays)}</span>
-              </span>
-              <form action={removeSchedule}>
-                <input type="hidden" name="schedule_id" value={s.id} />
-                <input type="hidden" name="back" value={back} />
-                <button type="submit" className="min-h-11 rounded-lg px-3 text-sm text-muted hover:bg-surface-2 hover:text-text">
-                  Remove
-                </button>
-              </form>
-            </li>
-          ))}
-        </ul>
+        <ScheduleList schedules={schedules} back={back} />
       ) : (
         <p className="text-sm text-muted">No digest time yet. Add at least one.</p>
       )}
@@ -85,23 +116,18 @@ export function ScheduleSection({ schedules, back }: { schedules: ScheduleItem[]
       {schedules.length < 3 ? (
         <form action={addSchedule} className="flex flex-col gap-3 rounded-xl border border-line p-4">
           <input type="hidden" name="back" value={back} />
-          <Field label="Time of day" hint="Your digest arrives within five minutes of this time.">
-            <Input type="time" name="time" required defaultValue={schedules.length === 0 ? "18:00" : "07:30"} />
+          <Field label="Add a time" hint="Your digest arrives within five minutes of this time.">
+            <Input type="time" name="time" required defaultValue={schedules.length === 0 ? "18:00" : "07:30"} className="time-field" />
           </Field>
-          <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">On these days</legend>
-            <div className="flex flex-wrap gap-2">
-              {DAYS.map((d, i) => (
-                <label key={d} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3">
-                  <input type="checkbox" name="weekdays" value={i + 1} defaultChecked className="size-4 accent-[var(--accent)]" />
-                  <span className="text-sm">{d}</span>
-                </label>
-              ))}
+          <details>
+            <summary className="min-h-11 cursor-pointer py-2 text-sm text-muted">Only on some days</summary>
+            <div className="pt-1">
+              <DayBoxes />
             </div>
-          </fieldset>
-          <Button type="submit" variant="secondary">
+          </details>
+          <SubmitButton variant="secondary" pendingLabel="Adding">
             Add this time
-          </Button>
+          </SubmitButton>
         </form>
       ) : (
         <p className="text-sm text-muted">Three times a day is the most this app delivers.</p>
@@ -110,41 +136,60 @@ export function ScheduleSection({ schedules, back }: { schedules: ScheduleItem[]
   );
 }
 
-export function ReadingForm({
-  profile,
-  back,
-  submitLabel = "Save",
-  compact = false,
-}: {
-  profile: Profile;
-  back: string;
-  submitLabel?: string;
-  /** Onboarding shows fewer fields. */
-  compact?: boolean;
-}) {
+/**
+ * Step 2 of the set-up. One form and one button: the time, the daily limit,
+ * and the rarely needed choices folded away under "Advanced options".
+ */
+export function TimesForm({ profile, schedules }: { profile: Profile; schedules: ScheduleItem[] }) {
+  const only = schedules.length === 1 ? schedules[0] : null;
+  const editable = schedules.length <= 1;
   return (
-    <form action={savePreferences} className="flex flex-col gap-4">
-      <input type="hidden" name="back" value={back} />
-      <Field label="Your timezone" hint="Digest times follow this, including summer time changes.">
-        <TimezoneSelect current={profile.timezone} />
-      </Field>
-      <input type="hidden" name="daily_minutes_present" value="1" />
-      <Field label="Daily time limit in minutes (optional)" hint="Leave empty for no limit. When the minutes are used up, the rest waits until tomorrow.">
-        <Input type="number" name="daily_minutes" min={5} max={600} step={5} inputMode="numeric" placeholder="No limit" defaultValue={profile.daily_minutes ?? ""} />
-      </Field>
-      {!compact ? (
+    <form action={saveTimes} className="flex flex-col gap-5">
+      {editable ? (
         <>
-          <Field label="Videos per page" hint="Between 3 and 12.">
-            <Input type="number" name="page_size" min={3} max={12} required inputMode="numeric" defaultValue={profile.page_size} />
-          </Field>
-          <Field label="Most videos in one digest" hint="Between 3 and 60. Anything beyond this is left out.">
-            <Input type="number" name="max_items" min={3} max={60} required inputMode="numeric" defaultValue={profile.max_items} />
+          {only ? <input type="hidden" name="schedule_id" value={only.id} /> : null}
+          <Field label="Time of day" hint="Your digest arrives within five minutes of this time. You can add more times in Settings.">
+            <Input type="time" name="time" required defaultValue={only ? only.local_time.slice(0, 5) : "18:00"} className="time-field" />
           </Field>
         </>
-      ) : null}
-      <input type="hidden" name="hide_shorts_present" value="1" />
-      <ToggleRow name="hide_shorts" defaultChecked={profile.hide_shorts} label="Hide Shorts" hint="Leaves YouTube Shorts out of your digests." />
-      <Button type="submit">{submitLabel}</Button>
+      ) : (
+        <div>
+          <p className="mb-2 text-sm font-medium">Your digest times</p>
+          <ScheduleList schedules={schedules} back="/onboarding?step=2" />
+          <p className="mt-2 text-sm text-muted">Add or change times in Settings.</p>
+        </div>
+      )}
+
+      <input type="hidden" name="daily_minutes_present" value="1" />
+      <Field label="Daily time limit in minutes (optional)" hint="Leave empty for no limit. When the minutes are used up, the rest waits until tomorrow.">
+        <Input
+          type="number"
+          name="daily_minutes"
+          min={1}
+          max={600}
+          step={1}
+          inputMode="numeric"
+          placeholder="No limit"
+          defaultValue={profile.daily_minutes ?? ""}
+          className="max-w-40"
+        />
+      </Field>
+
+      <details className="rounded-xl border border-line">
+        <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">Advanced options</summary>
+        <div className="flex flex-col gap-5 border-t border-line p-4">
+          {editable ? <DayBoxes chosen={only?.weekdays} /> : null}
+          <Field label="Timezone" hint="Automatic follows this device, including summer time changes.">
+            <TimezoneSelect current={profile.timezone} auto={profile.timezone_auto} />
+          </Field>
+          <div>
+            <input type="hidden" name="hide_shorts_present" value="1" />
+            <ToggleRow name="hide_shorts" defaultChecked={profile.hide_shorts} label="Hide Shorts" hint="Leaves YouTube Shorts out of your digests." />
+          </div>
+        </div>
+      </details>
+
+      <SubmitButton full>Save and continue</SubmitButton>
     </form>
   );
 }

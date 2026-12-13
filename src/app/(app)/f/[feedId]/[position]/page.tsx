@@ -55,6 +55,7 @@ export default async function WatchPage({ params }: { params: Promise<{ feedId: 
         backHref={backHref}
         backLabel="Back to your digest"
         now={now}
+        chapters={item.chapters}
         notice={why ? <p className="mb-3 text-sm text-muted">{why}</p> : undefined}
       />
     </PageShell>

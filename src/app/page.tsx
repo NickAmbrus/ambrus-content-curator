@@ -5,9 +5,9 @@ import { Card, LinkButton, Notice, PageShell } from "@/components/ui";
 import { TURNSTILE_SITE_KEY, hasSupabase } from "@/lib/env";
 
 const STEPS = [
-  { title: "Choose your channels", text: "Paste the YouTube channels you care about. Nothing else gets in unless you ask for it." },
+  { title: "Choose your channels", text: "Paste your YouTube subscriptions in one go, or add channels one by one." },
   { title: "Pick your times", text: "Once, twice or three times a day. New videos wait quietly until then." },
-  { title: "Read it, then you're done", text: "A few short pages, newest first. The last page says so, and there is nothing more to load." },
+  { title: "Read it, then you're done", text: "A few short pages, newest first. The last page ends the digest." },
 ];
 
 const NEVER = [
@@ -109,10 +109,10 @@ export default async function LandingPage({
             </p>
           </div>
           <div>
-            <h2 className="text-xl font-semibold">Suggestions only if you ask</h2>
+            <h2 className="text-xl font-semibold">You set the goal</h2>
             <p className="mt-2 text-muted">
-              By default you see only what you follow. You can allow a small, labelled share of suggestions from topics you
-              pick, and switch it off again any time.
+              Tell the feed what it is for: teach me, entertain me, keep me company, or a quick scroll. Each goal is a
+              fixed rule you can read in full. A few labelled suggestions come along, and one switch turns them off.
             </p>
           </div>
           <div>

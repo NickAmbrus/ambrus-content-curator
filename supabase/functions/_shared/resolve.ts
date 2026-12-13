@@ -137,7 +137,8 @@ export async function resolveAndFollow(admin: Admin, userId: string, rawInput: u
     const limit = await admin.rpc("hit_rate_limit", {
       p_key: `resolve:${userId}`,
       p_window_seconds: 3600,
-      p_max: 40,
+      // Enough for a whole pasted subscription list (a person can follow 150 channels).
+      p_max: 200,
     });
     if (limit.error) throw new Error(`hit_rate_limit: ${limit.error.message}`);
     if (limit.data !== true) return fail(429, TEXT.tooMany);

@@ -1,6 +1,7 @@
 import type { FeedCardItem } from "@/adapters/types";
 import { getPage, type PageInfo } from "@/core/paging";
 import { treatAsShort } from "@/core/shorts";
+import type { Chapter } from "@/core/types";
 import type { Db } from "./supabase/server";
 
 export interface FeedRow {
@@ -20,13 +21,19 @@ export async function getFeed(db: Db, feedId: string): Promise<FeedRow | null> {
 }
 
 const ITEM_SELECT =
-  "position, reason, opened_at, items(external_id, title, published_at, duration_seconds, is_short, rss_short, sources(title))";
+  "position, reason, opened_at, items(external_id, title, published_at, duration_seconds, is_short, rss_short, chapters, sources(title))";
+
+function readChapters(raw: unknown): Chapter[] | null {
+  if (!Array.isArray(raw)) return null;
+  const list = raw.filter((c): c is Chapter => typeof c?.t === "number" && typeof c?.title === "string");
+  return list.length > 0 ? list : null;
+}
 
 function toCard(feedId: string, row: {
   position: number;
   reason: string;
   opened_at: string | null;
-  items: { external_id: string; title: string; published_at: string; duration_seconds: number | null; is_short: boolean | null; rss_short: boolean; sources: { title: string } | null } | null;
+  items: { external_id: string; title: string; published_at: string; duration_seconds: number | null; is_short: boolean | null; rss_short: boolean; chapters?: unknown; sources: { title: string } | null } | null;
 }): FeedCardItem | null {
   if (!row.items) return null;
   return {
@@ -41,6 +48,7 @@ function toCard(feedId: string, row: {
     reason: row.reason,
     opened: row.opened_at != null,
     href: `/f/${feedId}/${row.position}`,
+    chapters: readChapters(row.items.chapters),
   };
 }
 

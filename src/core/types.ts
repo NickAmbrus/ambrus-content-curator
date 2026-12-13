@@ -15,10 +15,18 @@ export interface Candidate {
   rssShort: boolean;
   isLive: boolean;
   embeddable: boolean | null;
+  /** YouTube's category number, null while unknown. */
+  categoryId?: number | null;
   reason: Reason;
 }
 
 export interface FeedEntry {
   id: string;
   reason: Reason;
+}
+
+/** One chapter of a video: where it starts, in seconds, and its name. */
+export interface Chapter {
+  t: number;
+  title: string;
 }

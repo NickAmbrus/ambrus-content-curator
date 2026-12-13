@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { requestCode, verifyCode, type LoginState } from "@/app/login/actions";
 import { Button, Field, Input, Notice } from "@/components/ui";
+import { Spinner } from "@/components/ui/pending";
 import { Turnstile } from "./Turnstile";
 
 /**
@@ -47,7 +48,14 @@ export function LoginForm({
         </Field>
         <Turnstile siteKey={siteKey} resetKey={sent.nonce} />
         <Button type="submit" disabled={sending} full>
-          {sending ? "Sending" : cta}
+          {sending ? (
+            <>
+              <Spinner />
+              Sending your code
+            </>
+          ) : (
+            cta
+          )}
         </Button>
         <button type="button" onClick={() => setManualStep("code")} className="min-h-11 text-sm text-muted underline">
           I already have a code
@@ -75,7 +83,14 @@ export function LoginForm({
         />
       </Field>
       <Button type="submit" disabled={verifying} full>
-        {verifying ? "Checking" : "Sign in"}
+        {verifying ? (
+          <>
+            <Spinner />
+            Signing you in
+          </>
+        ) : (
+          "Sign in"
+        )}
       </Button>
       <button type="button" onClick={() => setManualStep("email")} className="min-h-11 text-sm text-muted underline">
         Send a new code

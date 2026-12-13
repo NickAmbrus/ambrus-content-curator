@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 /*
-  Design tokens. Calm and neutral: one accent, no red badges, no motion tricks.
+  Design tokens. Calm and neutral: one accent, no red badges. Motion is used for one thing only:
+  showing that the app is working on something.
   Light is the default; dark follows the device setting.
   Use the semantic classes (bg-surface, text-muted, border-line, bg-accent ...)
   everywhere. Do not hard-code colours in components.
@@ -60,6 +61,70 @@ body {
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* The bar at the top edge while the next page loads. Fast at first, then it waits. */
+.nav-progress {
+  transform: scaleX(0.7);
+  animation: nav-progress 8s cubic-bezier(0.1, 0.7, 0.1, 1) forwards;
+}
+@keyframes nav-progress {
+  from {
+    transform: scaleX(0.05);
+  }
+  to {
+    transform: scaleX(0.95);
+  }
+}
+
+/* The position slider in the player's control bar: a thin light line on the dark bar. */
+.player-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  --fill: #8fc7b4;
+}
+.player-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--fill) var(--played, 0%), rgb(255 255 255 / 0.3) var(--played, 0%));
+}
+.player-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.3);
+}
+.player-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--fill);
+}
+.player-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--fill);
+}
+.player-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fill);
+}
+.player-range:disabled {
+  opacity: 0.4;
+}
+
+/* The clock button of a time field sits right after the digits. */
+input[type="time"].time-field {
+  width: auto;
+  min-width: 8.5rem;
+  display: inline-block;
 }
 
 @media (prefers-reduced-motion: reduce) {

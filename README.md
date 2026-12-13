@@ -8,11 +8,14 @@ A scheduled, algorithm-free digest of the YouTube channels you choose. It arrive
 
 ## What it does
 
-- You pick channels. Only those appear, newest first. There is no ranking by popularity.
+- You pick channels, one by one or by pasting your whole YouTube subscriptions page. They appear newest first. There is no ranking by popularity.
+- You pick what the feed is for: everything new, long lessons, entertainment, long talks to keep you company, or Shorts only. Each goal is a fixed rule that the app shows in full (`src/core/modes.ts`).
 - You pick up to three digest times a day. New videos wait until the next one.
 - A digest is a frozen list split into short pages. The last page says "You're done". There is no infinite scroll and nothing loads by itself.
-- Videos play in YouTube's own embedded player with the app's controls underneath. Nothing autoplays, and when a video ends the app shows its own end card with no suggestions.
-- Optional: a daily time limit, hiding Shorts, a small and clearly labelled share of suggestions from topics you pick, and plain Reddit links at the end of a digest.
+- Videos play in YouTube's own embedded player with the app's control bar underneath: one-press speed buttons, and the video's chapters when its description lists them. Nothing autoplays, and when a video ends the app shows its own end card with no suggestions.
+- A small, clearly labelled share of suggestions comes from channels that your channels feature and from topics you pick. One setting turns it off.
+- Optional: a daily time limit, hiding Shorts, and plain Reddit links at the end of a digest.
+- A digest can be rebuilt on request after you change channels or settings. The daily time limit is unaffected.
 - It installs to a phone's home screen and announces a digest by notification or email.
 - One button deletes your account and all your data.
 
@@ -118,6 +121,8 @@ npx supabase functions deploy --remote=YOUR_PROJECT_REF --use-api
 ### 4. Website
 
 Import the repository in Vercel and set the environment variables from [`.env.example`](.env.example). `NEXT_PUBLIC_APP_URL` is the address your site will have.
+
+Set `regions` in [`vercel.json`](vercel.json) to the Vercel region closest to your Supabase project (it ships with `fra1`, Frankfurt). With the two far apart, every page waits on several long round trips.
 
 ### 5. Sign-in, bot check and scheduled jobs
 

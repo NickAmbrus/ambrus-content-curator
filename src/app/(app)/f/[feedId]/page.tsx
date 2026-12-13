@@ -67,7 +67,7 @@ export default async function FeedPage({
         now={now}
         hrefForPage={(p) => `/f/${feed.id}?p=${p}`}
         topicLabels={topicLabels}
-        linkCards={profile.reddit_links ? subredditLinks(profile.subreddits) : undefined}
+        linkCards={profile.subreddits.length > 0 ? subredditLinks(profile.subreddits) : undefined}
         doneNote={upcoming ? `Your next digest arrives ${describeWhen(upcoming, now, profile.timezone)}.` : undefined}
         doneAction={
           <LinkButton href="/home" variant="secondary">

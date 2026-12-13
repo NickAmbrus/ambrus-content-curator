@@ -1,4 +1,4 @@
-import type { Reason } from "@/core/types";
+import type { Chapter, Reason } from "@/core/types";
 
 /** One card in a digest, ready to draw. Every source adapter produces this shape. */
 export interface FeedCardItem {
@@ -15,6 +15,8 @@ export interface FeedCardItem {
   opened: boolean;
   /** Where the card leads inside the app. */
   href: string;
+  /** Chapters from the video's description, when it has them. */
+  chapters?: Chapter[] | null;
 }
 
 /** A plain outbound link shown at the end of a digest. Used for Reddit. */

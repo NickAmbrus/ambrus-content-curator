@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { parseSubredditList } from "@/adapters/reddit-links";
-import { isValidTimeZone, localDateString, localParts, nextDue, parseLocalTime } from "@/core/schedule";
+import { normalizeSubreddit, parseSubredditList } from "@/adapters/reddit-links";
+import { isFeedMode } from "@/core/modes";
+import { firstDue, isValidTimeZone, localDateString, localParts, nextDue, parseLocalTime } from "@/core/schedule";
 import { createDigest } from "@/lib/digest";
 import { runFunctionJob } from "@/lib/jobs";
 import { sendPushToUser } from "@/lib/push";
@@ -28,55 +29,58 @@ function withFlash(path: string, key: "ok" | "err", code: string): string {
 // Channels
 // ---------------------------------------------------------------------------
 
-export interface AddChannelsState {
-  results: { input: string; ok: boolean; message: string }[];
-  nonce: number;
+export interface AddChannelResult {
+  ok: boolean;
+  /** The channel's name when it was added, otherwise what went wrong. */
+  message: string;
+  /** True when trying further channels is pointless right now (signed out, or a limit was reached). */
+  stop?: boolean;
 }
 
-export async function addChannels(prev: AddChannelsState, formData: FormData): Promise<AddChannelsState> {
-  const user = await requireUser();
-  const supabase = await createClient();
-  const lines = String(formData.get("channels") ?? "")
-    .split(/[\n,]+/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const nonce = prev.nonce + 1;
-  if (lines.length === 0) return { results: [{ input: "", ok: false, message: "Paste at least one channel link or @name." }], nonce };
+async function addOneChannel(base: string, token: string, input: string): Promise<AddChannelResult> {
+  try {
+    const res = await fetch(`${base}/functions/v1/resolve-channel`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ input: String(input ?? "").slice(0, 300) }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; source?: { title?: string } } | null;
+    if (body?.ok) return { ok: true, message: body.source?.title ?? "Channel" };
+    return {
+      ok: false,
+      message: body?.error ?? "That did not work. Please try again.",
+      stop: res.status === 401 || res.status === 429 || res.status === 503 || res.status === 409,
+    };
+  } catch {
+    return { ok: false, message: "YouTube did not answer in time. Please try again." };
+  }
+}
 
+/**
+ * Look up a few channels and follow them. The page sends a long list in small
+ * groups, so it can show real progress and no single request runs long.
+ */
+export async function addChannels(inputs: string[]): Promise<AddChannelResult[]> {
+  await requireUser();
+  const list = (Array.isArray(inputs) ? inputs : []).slice(0, 6).map((i) => String(i ?? ""));
+  const supabase = await createClient();
   const { data: session } = await supabase.auth.getSession();
   const token = session.session?.access_token;
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!token || !base) return { results: [{ input: "", ok: false, message: "Please sign in again." }], nonce };
+  if (!token || !base) return list.map(() => ({ ok: false, message: "Please sign in again.", stop: true }));
+  return Promise.all(list.map((input) => addOneChannel(base, token, input)));
+}
 
-  const results: AddChannelsState["results"] = [];
-  for (const input of lines.slice(0, 10)) {
-    try {
-      const res = await fetch(`${base}/functions/v1/resolve-channel`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: JSON.stringify({ input: input.slice(0, 300) }),
-        signal: AbortSignal.timeout(15_000),
-      });
-      const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; source?: { title?: string } } | null;
-      if (body?.ok) results.push({ input, ok: true, message: `Added ${body.source?.title ?? "channel"}` });
-      else results.push({ input, ok: false, message: body?.error ?? "That did not work. Please try again." });
-    } catch {
-      results.push({ input, ok: false, message: "YouTube did not answer in time. Please try again." });
-    }
-  }
-  if (lines.length > 10) results.push({ input: "", ok: false, message: "Only the first 10 lines were used. Add the rest in a second go." });
-
-  if (results.some((r) => r.ok)) {
-    // Fetch the new channels' latest videos right away instead of waiting for the next scheduled run.
-    after(async () => {
-      await runFunctionJob("ingest-rss");
-      await runFunctionJob("enrich-videos");
-    });
-  }
-  void user;
+/** Called once after a batch of channels was added: fetch their latest videos now and show the new list. */
+export async function channelsAdded(): Promise<void> {
+  await requireUser();
+  after(async () => {
+    await runFunctionJob("ingest-rss");
+    await runFunctionJob("enrich-videos");
+  });
   revalidatePath("/settings");
   revalidatePath("/onboarding");
-  return { results, nonce };
 }
 
 export async function removeChannel(formData: FormData) {
@@ -101,6 +105,17 @@ async function recomputeSchedules(userId: string, timezone: string) {
   }
 }
 
+/** As recomputeSchedules, for a time that was saved a moment ago: the minute that is just passing still counts. */
+async function recomputeSchedulesKeepingGrace(userId: string, timezone: string) {
+  const supabase = await createClient();
+  const { data: rows } = await supabase.from("schedules").select("id, local_time, weekdays").eq("user_id", userId);
+  const now = new Date();
+  for (const r of rows ?? []) {
+    const next = firstDue({ localTime: r.local_time, weekdays: r.weekdays }, timezone, now);
+    await supabase.from("schedules").update({ next_due_at: next ? next.toISOString() : null }).eq("id", r.id);
+  }
+}
+
 export async function addSchedule(formData: FormData) {
   const user = await requireUser();
   const profile = await getProfile();
@@ -112,7 +127,7 @@ export async function addSchedule(formData: FormData) {
   if (weekdays.length === 0) redirect(withFlash(back, "err", "days"));
 
   const localTime = `${pad(time.hour)}:${pad(time.minute)}`;
-  const next = nextDue({ localTime, weekdays }, profile?.timezone ?? "UTC", new Date());
+  const next = firstDue({ localTime, weekdays }, profile?.timezone ?? "UTC", new Date());
   const { error } = await supabase.from("schedules").insert({
     user_id: user.id,
     local_time: localTime,
@@ -142,59 +157,138 @@ function intIn(raw: FormDataEntryValue | null, min: number, max: number): number
   return n >= min && n <= max ? n : null;
 }
 
-export async function savePreferences(formData: FormData) {
-  const user = await requireUser();
-  const supabase = await createClient();
-  const back = backTo(formData, "/settings#reading");
+/** Reads the fields both the set-up screen and Settings share. Returns an error code instead of a value when one is wrong. */
+function readCommon(formData: FormData): { update: Partial<Profile> } | { error: string } {
   const update: Partial<Profile> = { updated_at: new Date().toISOString() };
 
   if (formData.has("timezone")) {
-    const tz = String(formData.get("timezone"));
-    if (!isValidTimeZone(tz)) redirect(withFlash(back, "err", "timezone"));
-    update.timezone = tz;
-  }
-  if (formData.has("page_size")) {
-    const n = intIn(formData.get("page_size"), 3, 12);
-    if (n == null) redirect(withFlash(back, "err", "page_size"));
-    update.page_size = n;
-  }
-  if (formData.has("max_items")) {
-    const n = intIn(formData.get("max_items"), 3, 60);
-    if (n == null) redirect(withFlash(back, "err", "max_items"));
-    update.max_items = n;
+    const choice = String(formData.get("timezone"));
+    if (choice === "auto") {
+      update.timezone_auto = true;
+      const device = String(formData.get("device_timezone") ?? "");
+      if (device && isValidTimeZone(device)) update.timezone = device;
+    } else {
+      if (!isValidTimeZone(choice)) return { error: "timezone" };
+      update.timezone_auto = false;
+      update.timezone = choice;
+    }
   }
   if (formData.has("daily_minutes_present")) {
     const raw = String(formData.get("daily_minutes") ?? "").trim();
     if (raw === "" || raw === "0") update.daily_minutes = null;
     else {
-      const n = intIn(raw, 5, 600);
-      if (n == null) redirect(withFlash(back, "err", "daily_minutes"));
+      const n = intIn(raw, 1, 600);
+      if (n == null) return { error: "daily_minutes" };
       update.daily_minutes = n;
     }
   }
   if (formData.has("hide_shorts_present")) update.hide_shorts = formData.get("hide_shorts") === "on";
-  if (formData.has("email_digest_present")) update.email_digest = formData.get("email_digest") === "on";
-
-  const { error } = await supabase.from("profiles").update(update).eq("user_id", user.id);
-  if (error) redirect(withFlash(back, "err", "save"));
-  if (update.timezone) await recomputeSchedules(user.id, update.timezone);
-  redirect(withFlash(back, "ok", "saved"));
+  return { update };
 }
 
-export async function saveDiscovery(formData: FormData) {
+/** The device reports its timezone. Stored when the person has left the timezone on automatic. */
+export async function syncTimezone(deviceTimezone: string): Promise<{ changed: boolean }> {
   const user = await requireUser();
+  const profile = await getProfile();
+  const tz = String(deviceTimezone ?? "");
+  if (!profile || !profile.timezone_auto || !isValidTimeZone(tz) || tz === profile.timezone) return { changed: false };
   const supabase = await createClient();
-  const back = backTo(formData, "/settings#discovery");
-  const level = String(formData.get("discovery") ?? "off");
-  const region = String(formData.get("region") ?? "US").toUpperCase();
-  if (!["off", "low", "medium"].includes(level)) redirect(withFlash(back, "err", "save"));
-  if (!/^[A-Z]{2}$/.test(region)) redirect(withFlash(back, "err", "region"));
+  const { error } = await supabase.from("profiles").update({ timezone: tz, updated_at: new Date().toISOString() }).eq("user_id", user.id);
+  if (error) return { changed: false };
+  await recomputeSchedules(user.id, tz);
+  revalidatePath("/", "layout");
+  return { changed: true };
+}
 
-  const { error } = await supabase
-    .from("profiles")
-    .update({ discovery: level, trending: formData.get("trending") === "on", region, updated_at: new Date().toISOString() })
-    .eq("user_id", user.id);
-  if (error) redirect(withFlash(back, "err", "save"));
+/**
+ * Step 2 of the set-up: the digest time, the days, the daily limit and the
+ * advanced options, all saved by one button.
+ */
+export async function saveTimes(formData: FormData) {
+  const user = await requireUser();
+  const profile = await getProfile();
+  const supabase = await createClient();
+  const fail = (code: string): never => redirect(`/onboarding?step=2&err=${code}`);
+
+  const common = readCommon(formData);
+  if ("error" in common) fail(common.error);
+  const update = (common as { update: Partial<Profile> }).update;
+  const { error: profileError } = await supabase.from("profiles").update(update).eq("user_id", user.id);
+  if (profileError) fail("save");
+  const tz = update.timezone ?? profile?.timezone ?? "UTC";
+
+  if (formData.has("time")) {
+    const time = parseLocalTime(String(formData.get("time") ?? ""));
+    const weekdays = [...new Set(formData.getAll("weekdays").map((v) => Number(v)))].filter((n) => Number.isInteger(n) && n >= 1 && n <= 7).sort();
+    if (!time) fail("time");
+    if (weekdays.length === 0) fail("days");
+    const localTime = `${pad(time!.hour)}:${pad(time!.minute)}`;
+    const next = firstDue({ localTime, weekdays }, tz, new Date());
+    const row = { local_time: localTime, weekdays, next_due_at: next ? next.toISOString() : null };
+
+    // The set-up screen edits one time. With exactly one stored it is replaced, with none it is created.
+    const scheduleId = String(formData.get("schedule_id") ?? "");
+    const { error } = scheduleId
+      ? await supabase.from("schedules").update(row).eq("user_id", user.id).eq("id", scheduleId)
+      : await supabase.from("schedules").insert({ user_id: user.id, ...row });
+    if (error) fail(error.code === "23505" ? "duplicate" : error.code === "P0001" ? "max_times" : "save");
+  }
+  await recomputeSchedulesKeepingGrace(user.id, tz);
+  redirect("/onboarding?step=3");
+}
+
+export interface SaveState {
+  ok: boolean;
+  /** A sentence for the reader when something was wrong. */
+  error?: string;
+  /** Changes with every save so the page can tell two saves apart. */
+  at: number;
+}
+
+const SETTINGS_ERRORS: Record<string, string> = {
+  timezone: "That timezone was not recognised.",
+  daily_minutes: "The daily limit must be between 1 and 600 minutes, or empty.",
+  page_size: "Videos per page must be between 3 and 12.",
+  max_items: "A digest can hold between 3 and 60 videos.",
+  region: "The country code needs two letters, for example US or HU.",
+  save: "That could not be saved. Please try again.",
+};
+
+/** Everything on the Settings screen that is a choice (as opposed to a list) is saved by this one action. */
+export async function saveSettings(prev: SaveState, formData: FormData): Promise<SaveState> {
+  const user = await requireUser();
+  const profile = await getProfile();
+  const supabase = await createClient();
+  const at = prev.at + 1;
+  const fail = (code: string): SaveState => ({ ok: false, error: SETTINGS_ERRORS[code] ?? SETTINGS_ERRORS.save, at });
+
+  const common = readCommon(formData);
+  if ("error" in common) return fail(common.error);
+  const update = common.update;
+
+  const mode = String(formData.get("feed_mode") ?? "all");
+  if (!isFeedMode(mode)) return fail("save");
+  update.feed_mode = mode;
+
+  const pageSize = intIn(formData.get("page_size"), 3, 12);
+  if (pageSize == null) return fail("page_size");
+  update.page_size = pageSize;
+  const maxItems = intIn(formData.get("max_items"), 3, 60);
+  if (maxItems == null) return fail("max_items");
+  update.max_items = maxItems;
+
+  const level = String(formData.get("discovery") ?? "off");
+  if (!["off", "low", "medium"].includes(level)) return fail("save");
+  update.discovery = level;
+  const region = String(formData.get("region") ?? profile?.region ?? "US").toUpperCase();
+  if (!/^[A-Z]{2}$/.test(region)) return fail("region");
+  update.region = region;
+  if (formData.has("trending_present")) update.trending = formData.get("trending") === "on";
+  update.email_digest = formData.get("email_digest") === "on";
+
+  const { error } = await supabase.from("profiles").update(update).eq("user_id", user.id);
+  if (error) return fail("save");
+  if (update.timezone && update.timezone !== profile?.timezone) await recomputeSchedules(user.id, update.timezone);
 
   const wanted = [...new Set(formData.getAll("topics").map(String))].slice(0, 6);
   const { data: current } = await supabase.from("user_topics").select("topic_id").eq("user_id", user.id);
@@ -203,23 +297,42 @@ export async function saveDiscovery(formData: FormData) {
   const add = wanted.filter((t) => !have.has(t));
   if (remove.length) await supabase.from("user_topics").delete().eq("user_id", user.id).in("topic_id", remove);
   if (add.length) await supabase.from("user_topics").insert(add.map((topic_id) => ({ user_id: user.id, topic_id })));
-  redirect(withFlash(back, "ok", "saved"));
-}
 
-export async function saveReddit(formData: FormData) {
-  const user = await requireUser();
-  const supabase = await createClient();
-  const back = backTo(formData, "/settings#reddit");
-  const subreddits = parseSubredditList(String(formData.get("subreddits") ?? ""));
-  const { error } = await supabase
-    .from("profiles")
-    .update({ reddit_links: formData.get("reddit_links") === "on", subreddits, updated_at: new Date().toISOString() })
-    .eq("user_id", user.id);
-  redirect(withFlash(back, error ? "err" : "ok", error ? "save" : "saved"));
+  revalidatePath("/settings");
+  return { ok: true, at };
 }
 
 // ---------------------------------------------------------------------------
-// Onboarding and the first digest
+// Reddit links
+// ---------------------------------------------------------------------------
+
+export async function addSubreddits(formData: FormData) {
+  const user = await requireUser();
+  const profile = await getProfile();
+  const supabase = await createClient();
+  const typed = String(formData.get("subreddits") ?? "");
+  const added = parseSubredditList(typed, 10);
+  if (added.length === 0) redirect("/settings?err=subreddit#reddit");
+  const merged = parseSubredditList([...(profile?.subreddits ?? []), ...added].join(" "), 10);
+  const { error } = await supabase
+    .from("profiles")
+    .update({ subreddits: merged, reddit_links: true, updated_at: new Date().toISOString() })
+    .eq("user_id", user.id);
+  redirect(error ? "/settings?err=save#reddit" : "/settings?ok=subreddit_added#reddit");
+}
+
+export async function removeSubreddit(formData: FormData) {
+  const user = await requireUser();
+  const profile = await getProfile();
+  const supabase = await createClient();
+  const name = normalizeSubreddit(String(formData.get("name") ?? ""));
+  const rest = (profile?.subreddits ?? []).filter((s) => s.toLowerCase() !== name?.toLowerCase());
+  await supabase.from("profiles").update({ subreddits: rest, updated_at: new Date().toISOString() }).eq("user_id", user.id);
+  redirect("/settings?ok=removed#reddit");
+}
+
+// ---------------------------------------------------------------------------
+// Onboarding and building a digest on request
 // ---------------------------------------------------------------------------
 
 export async function completeOnboarding(formData: FormData) {
@@ -231,25 +344,24 @@ export async function completeOnboarding(formData: FormData) {
   const update: Partial<Profile> = { onboarded_at: new Date().toISOString() };
   if (formData.has("email_digest_present")) update.email_digest = formData.get("email_digest") === "on";
   await supabase.from("profiles").update(update).eq("user_id", user.id);
-  await recomputeSchedules(user.id, profile?.timezone ?? "UTC");
+  await recomputeSchedulesKeepingGrace(user.id, profile?.timezone ?? "UTC");
   redirect("/home?ok=welcome");
 }
 
 /**
- * Build a digest right now. Offered once, on the first day, so a new reader
- * does not have to wait for the first scheduled time. Afterwards digests only
- * arrive on schedule.
+ * Build today's digest again from the channels and settings as they are now.
+ * A digest made earlier today is replaced, and what was already opened in it
+ * stays marked as opened. Reading time is counted per day and is not touched,
+ * so the daily limit carries over unchanged.
  */
-export async function buildFirstDigest() {
+export async function refreshDigest() {
   const user = await requireUser();
   const profile = await getProfile();
   if (!profile?.onboarded_at) redirect("/onboarding");
   const supabase = await createClient();
   const admin = createAdminClient();
 
-  const { count: feeds } = await supabase.from("feeds").select("id", { count: "exact", head: true }).eq("user_id", user.id);
-  if (feeds) redirect("/home");
-  if (!(await allow(admin, `first-digest:${user.id}`, 600, 6))) redirect("/home?err=slow_down");
+  if (!(await allow(admin, `refresh-digest:${user.id}`, 3600, 8))) redirect("/home?err=slow_down");
 
   const { data: follows } = await supabase.from("follows").select("sources(last_fetched_at)").eq("user_id", user.id);
   if (!follows || follows.length === 0) redirect("/home?err=no_channels");
@@ -259,14 +371,28 @@ export async function buildFirstDigest() {
   }
 
   const now = new Date();
+  const today = localDateString(now, profile.timezone);
+  const { data: latest } = await supabase
+    .from("feeds")
+    .select("id, local_date")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  let openedItems: string[] = [];
+  if (latest && latest.local_date === today) {
+    const { data: opened } = await supabase.from("feed_items").select("item_id").eq("feed_id", latest.id).not("opened_at", "is", null);
+    openedItems = (opened ?? []).map((r) => r.item_id);
+    await admin.from("feeds").delete().eq("id", latest.id).eq("user_id", user.id);
+  }
+
   const p = localParts(now, profile.timezone);
-  const digest = await createDigest(
-    admin,
-    profile,
-    { localDate: localDateString(now, profile.timezone), slotTime: `${pad(p.hour)}:${pad(p.minute)}`, scheduleId: null },
-    now,
-  );
-  if (!digest.feedId) redirect("/home?err=nothing_new");
+  const digest = await createDigest(admin, profile, { localDate: today, slotTime: `${pad(p.hour)}:${pad(p.minute)}`, scheduleId: null }, now);
+  if (!digest.feedId) redirect(digest.alreadyExisted ? "/home" : "/home?err=nothing_new");
+  if (openedItems.length > 0) {
+    await admin.from("feed_items").update({ opened_at: now.toISOString() }).eq("feed_id", digest.feedId).in("item_id", openedItems);
+  }
   redirect(`/f/${digest.feedId}`);
 }
 

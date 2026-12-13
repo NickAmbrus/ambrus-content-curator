@@ -1,41 +1,25 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { buttonClass, cx, type ButtonVariant } from "./button-class";
+import { LinkSpinner } from "./pending";
 
 /*
   Shared building blocks. Every screen uses these so the app looks like one
   product. Rules: tap targets are at least 48px tall, one accent colour,
-  no badges or counters that pull attention.
+  no badges or counters that pull attention. Anything that waits on the
+  server shows it: see pending.tsx.
 */
-
-function cx(...parts: Array<string | false | null | undefined>) {
-  return parts.filter(Boolean).join(" ");
-}
-
-const buttonBase =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-base font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none";
-
-const buttonVariants = {
-  primary: "bg-accent text-accent-text hover:opacity-90",
-  secondary: "border border-line bg-surface text-text hover:bg-surface-2",
-  quiet: "text-muted hover:text-text hover:bg-surface-2",
-} as const;
-
-type Variant = keyof typeof buttonVariants;
 
 export function Button({
   variant = "primary",
   full,
   className,
   ...props
-}: ComponentProps<"button"> & { variant?: Variant; full?: boolean }) {
-  return (
-    <button
-      {...props}
-      className={cx(buttonBase, buttonVariants[variant], full && "w-full", className)}
-    />
-  );
+}: ComponentProps<"button"> & { variant?: ButtonVariant; full?: boolean }) {
+  return <button {...props} className={buttonClass(variant, full, className)} />;
 }
 
+/** A link that looks like a button. Inside the app it shows a spinner while the next page loads. */
 export function LinkButton({
   variant = "primary",
   full,
@@ -43,8 +27,8 @@ export function LinkButton({
   href,
   children,
   ...props
-}: Omit<ComponentProps<"a">, "href"> & { href: string; variant?: Variant; full?: boolean }) {
-  const cls = cx(buttonBase, buttonVariants[variant], full && "w-full", className);
+}: Omit<ComponentProps<"a">, "href"> & { href: string; variant?: ButtonVariant; full?: boolean }) {
+  const cls = buttonClass(variant, full, className);
   const external = /^https?:\/\//.test(href);
   if (external) {
     return (
@@ -55,6 +39,7 @@ export function LinkButton({
   }
   return (
     <Link {...props} href={href} className={cls}>
+      <LinkSpinner />
       {children}
     </Link>
   );
