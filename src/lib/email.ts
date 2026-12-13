@@ -54,7 +54,7 @@ export function digestEmail(input: {
     ...shown.map((i) => `- ${i.title} (${i.sourceTitle})`),
     more > 0 ? `...and ${more} more.` : "",
     "",
-    DONATE_URL ? `Support this project: ${DONATE_URL}` : "",
+    DONATE_URL ? `Support this project: ${APP_URL}/support` : "",
     `Unsubscribe: ${stop}`,
   ]
     .filter((l, i, a) => !(l === "" && a[i - 1] === ""))
@@ -85,7 +85,7 @@ ${report.map((l) => `<p style="font-size:16px;line-height:1.5;margin:0 0 8px">${
     .join("")}</table>
 ${more > 0 ? `<p style="font-size:14px;${muted};margin:0 0 16px">...and ${more} more.</p>` : ""}
 <p style="font-size:12px;${muted};margin:24px 0 0">Videos from YouTube. ${
-    DONATE_URL ? `<a href="${esc(DONATE_URL)}" style="${muted}">Support this project</a> · ` : ""
+    DONATE_URL ? `<a href="${APP_URL}/support" style="${muted}">Support this project</a> · ` : ""
   }<a href="${esc(stop)}" style="${muted}">Unsubscribe</a></p>
 </div>`;
   return { subject, text, html };

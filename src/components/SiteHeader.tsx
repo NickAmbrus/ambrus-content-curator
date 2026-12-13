@@ -34,7 +34,7 @@ export function SiteFooter() {
         <Link href="/terms" className="hover:text-text">Terms</Link>
         <Link href="/demo" className="hover:text-text">Demo</Link>
         <a href="https://github.com/NickAmbrus/ambrus-content-curator" rel="noopener" className="hover:text-text">Source code</a>
-        {DONATE_URL ? <a href={DONATE_URL} rel="noopener" className="hover:text-text">Support this project</a> : null}
+        {DONATE_URL ? <a href="/support" className="hover:text-text">Support this project</a> : null}
       </div>
     </footer>
   );

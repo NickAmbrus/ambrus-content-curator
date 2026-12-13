@@ -185,4 +185,4 @@ This is an independent project. It is not affiliated with or endorsed by YouTube
 
 ## Optional: a support link
 
-Set `NEXT_PUBLIC_DONATE_URL` to an https address and a quiet "Support this project" link appears in Settings, the site footer and the digest email. Leave it unset and nothing is shown.
+Set `NEXT_PUBLIC_DONATE_URL` to an https address and a quiet "Support this project" link appears in Settings, the site footer and the digest email. It leads to the `/support` page, which has the Donate button. Leave it unset and nothing is shown.

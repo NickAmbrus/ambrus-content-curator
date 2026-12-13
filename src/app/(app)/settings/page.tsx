@@ -327,7 +327,7 @@ export default async function SettingsPage({
 
       {DONATE_URL ? (
         <Section id="support" title="Support" intro="Curator is free and has no ads.">
-          <a href={DONATE_URL} target="_blank" rel="noopener noreferrer" className="text-sm underline">
+          <a href="/support" className="text-sm underline">
             Support this project
           </a>
         </Section>
