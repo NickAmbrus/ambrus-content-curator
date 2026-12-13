@@ -1,3 +1,4 @@
+import { markOpened } from "@/app/(app)/actions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -127,6 +128,7 @@ export default async function FeedPage({
             : `Page ${page.page} of ${page.pageCount} · ${plural(feed.item_count, "video")} in this digest`
         }
         timeUp={budget.exhausted ? { note: nextNote } : undefined}
+        scroll={rule.shorts === "only" && !budget.exhausted ? { onStarted: markOpened.bind(null, feed.id) } : undefined}
         doneNote={showExtras ? "That was every suggestion in this digest." : nextNote}
         doneAction={
           <LinkButton href="/home" variant="secondary">

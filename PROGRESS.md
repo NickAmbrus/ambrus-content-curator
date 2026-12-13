@@ -1,12 +1,38 @@
 # Progress
 
-## Where things stand (13 Dec 2026, after feedback round two)
+## Where things stand (13 Dec 2026, after feedback round three)
+
+Round three is built, tested locally, deployed and pushed: wider digests (up to 100 videos), Quick scroll as a scrolling column, full screen with hiding controls, the Full screen button on phones, the new control order, and search in your channels. The table "Feedback round three" below has every point. Open decisions are in `BLOCKERS.md`.
+
+### Earlier: after feedback round two
 
 Round two of your feedback is built, tested locally, deployed and pushed. All 31 points are in the table "Feedback round two" below, each with what was done. Four things wait for a decision from you, all in `BLOCKERS.md` under "Open after round two": Google sign-in import, a Reddit rundown inside the app, the donation link, and an optional DNS record for email. New phone checks are at the end of `PHONE-TEST.md`.
 
 ## Morning summary
 
 Written 13 Dec 2026, 11:30, after your first walkthrough. Everything from both of your feedback messages is built, tested and live at https://curator.nickambrus.com, except two ideas that need a decision from you (see `BLOCKERS.md`). **What works (each checked by me on a local copy against the real database):** pasting a whole YouTube subscriptions page adds every channel with a live progress bar (24 of your 24 in about 10 seconds), the times step has one Save button and the time you type is the time that is saved, a time set to the current minute arrives at the next 5-minute run, the timezone follows the device, every button and link shows that it is working, Settings has one Save button that never leaves the screen, subreddits are a list with Remove, "Refresh today's digest" rebuilds the digest and keeps the daily minutes, the player has one-press speed buttons and a YouTube-style control bar, and chapters appear under the video. 75 app tests and 54 server-function tests pass. **What to test:** sign in again, paste your subscriptions in Settings, press "Refresh today's digest", open a long video and try the speed buttons and chapters. **What needs you:** two decisions in `BLOCKERS.md` (the free-text "prompt" box, and one-click subscription import), and your next round of feedback.
+
+## Feedback round three (13 Dec 2026, evening)
+
+Finished, deployed to https://curator.nickambrus.com and pushed. Work was held until 18:30 at your request.
+
+| # | What you said | What I did or decided | State |
+|---|---|---|---|
+| 1 | Only 2 pages of videos. "I'm following 25 channels." Wants 5 to 10 times more. Is it still economical? | Cause found: the app held 200 videos from your channels, 115 of them Shorts (which you hide), and a digest took only what was new since the last one, 3 per channel. Now: a digest starts with the new videos and fills up with earlier ones from your channels that you have not opened, up to 100 videos and 8 per channel. The app fetches each channel's uploads of the last 90 days once. Your channels went from 200 to 645 stored videos (279 regular, 152 of 20 minutes or more). Cost: about 40 units of YouTube's free daily allowance of 10,000, once. A setting switches the filling off | Live, tested |
+| 2 | Quick scroll should feel like scrolling: the video on screen plays, it pauses when it leaves, then Next page with the number | With the Quick scroll goal a digest page is a column of players. The one in the middle of the screen plays, the others pause. Next page and the page number stay at the bottom. Videos start without sound, because browsers refuse sound before a press. "Turn sound on" under any video is that press | Live, tested on a computer. Yours to test on the phone |
+| 3 | Full screen is not real full screen. A small exit icon over the video. Controls should disappear when the mouse is still | In full screen the controls hide after 3.5 seconds while the video plays, and the video takes the space. A thin strip stays at the bottom edge with a small exit icon. YouTube's rules forbid anything on top of its player, so the icon sits in that strip, right under the video. Moving the mouse to the bottom edge brings the controls back | Live, tested |
+| 4 | Tap or click anywhere brings the controls back for about 10 seconds | A tap on the strip or any key brings them back for 10 seconds. A tap on the video itself pauses it (that tap goes to YouTube), and a paused video always shows the controls. The app cannot see taps or mouse movement on the video itself | Live, tested with the mouse. Yours to test by touch |
+| 5 | No Full screen button on the phone | The button was hidden where the browser reports no full screen support, which is every iPhone. It is always shown now. Where real full screen is refused or never answered, the player fills the window | Live. Yours to test on the phone |
+| 6 | Speed between Unmute and Volume, row stretches on a wide screen | Done. Volume takes the free width | Live, tested |
+| 7 | Icons next to "Back to the digest" and "Open description" | Small arrow and text icons | Live, tested |
+| 8 | Add search | New tab "Search". It looks through the titles of your channels' videos that the app holds (about 90 days), newest first, and opens them in the same player. Free, no daily allowance. Search across all of YouTube is not built: YouTube allows about 100 such searches a day for the whole app | Live, tested |
+| 9 | Where is the donation button? | Built and hidden until there is a donation page address to link to | Waits for you |
+| 10 | Custom goals with an AI model, only if free | Not built. A free route for you: each person pastes their own AI key. Your decision | Waits for you |
+| 11 | Focus Feed is not a priority | No work | Parked |
+
+Tested locally with a test account (deleted afterwards): digest of 107 videos on 25 pages; Quick scroll digest of 95 Shorts, first one playing by itself, the next one taking over after scrolling; full screen controls hiding and returning; search for a word finding 2 videos, one of them 9 weeks old; opening a result. Automated: 89 app tests, 54 server-function tests, lint, build with and without keys, secret scan. All pass.
+
+Not tested by me: real full screen in your own browser (my test browsers never grant it, I only saw the fill-the-window form), and everything on a real phone.
 
 ## Feedback round two (13 Dec 2026, afternoon)
 

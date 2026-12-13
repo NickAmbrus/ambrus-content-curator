@@ -3,6 +3,8 @@ export type Reason = "following" | "similar" | "trending" | `topic:${string}`;
 
 /** A video that could go into a digest. */
 export interface Candidate {
+  /** How the reader met this video before: new since the last digest, earlier and never shown, or shown and not opened. */
+  seen?: "new" | "earlier" | "shown";
   id: string;
   sourceId: string;
   publishedAt: string; // ISO timestamp

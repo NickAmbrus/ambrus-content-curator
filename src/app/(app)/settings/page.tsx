@@ -170,7 +170,14 @@ export default async function SettingsPage({
                 <Field label="Videos from your channels per page" hint="Between 1 and 12. One page holds 12 videos at most, suggestions included.">
                   <Input type="number" name="page_size" form={F} min={1} max={12} required inputMode="numeric" defaultValue={profile.page_size} className="max-w-40" />
                 </Field>
-                <Field label="Most videos in one digest (optional)" hint="Leave empty for no limit. One channel gets 3 videos per digest at most, and the rest come next time.">
+                <ToggleRow
+                  name="fill_earlier"
+                  form={F}
+                  defaultChecked={profile.fill_earlier}
+                  label="Fill digests with earlier videos"
+                  hint="After the new videos, a digest adds earlier ones from your channels that you have not opened, up to 100 videos and 8 per channel. Off gives you only what is new since the last digest."
+                />
+                <Field label="Most videos in one digest (optional)" hint="Leave empty for the usual size. Of the new videos, one channel gets 3 per digest at most.">
                   <Input type="number" name="max_items" form={F} min={1} max={200} inputMode="numeric" placeholder="No limit" defaultValue={profile.max_items ?? ""} className="max-w-40" />
                 </Field>
               </div>

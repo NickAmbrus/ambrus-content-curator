@@ -397,6 +397,7 @@ export type Database = {
           discovery: string
           email_digest: boolean
           feed_mode: string
+          fill_earlier: boolean
           hidden_modes: string[]
           hide_shorts: boolean
           max_items: number | null
@@ -421,6 +422,7 @@ export type Database = {
           discovery?: string
           email_digest?: boolean
           feed_mode?: string
+          fill_earlier?: boolean
           hidden_modes?: string[]
           hide_shorts?: boolean
           max_items?: number | null
@@ -444,6 +446,7 @@ export type Database = {
           discovery?: string
           email_digest?: boolean
           feed_mode?: string
+          fill_earlier?: boolean
           hidden_modes?: string[]
           hide_shorts?: boolean
           max_items?: number | null
@@ -604,6 +607,7 @@ export type Database = {
       }
       sources: {
         Row: {
+          backfilled_at: string | null
           created_at: string
           external_id: string
           fail_count: number
@@ -621,6 +625,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          backfilled_at?: string | null
           created_at?: string
           external_id: string
           fail_count?: number
@@ -637,6 +642,7 @@ export type Database = {
           uploads_playlist_id?: string | null
         }
         Update: {
+          backfilled_at?: string | null
           created_at?: string
           external_id?: string
           fail_count?: number
@@ -779,6 +785,7 @@ export type Database = {
           published_at: string
           reason: string
           rss_short: boolean
+          seen: string
           source_id: string
           title: string
         }[]
@@ -796,6 +803,33 @@ export type Database = {
       sources_due: {
         Args: { p_limit: number }
         Returns: {
+          backfilled_at: string | null
+          created_at: string
+          external_id: string
+          fail_count: number
+          handle: string | null
+          id: string
+          kind: string
+          last_fetched_at: string | null
+          last_status: number | null
+          next_fetch_at: string
+          refreshed_at: string
+          similar_checked_at: string | null
+          thumbnail_url: string | null
+          title: string
+          uploads_playlist_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "sources"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      sources_to_backfill: {
+        Args: { p_limit: number }
+        Returns: {
+          backfilled_at: string | null
           created_at: string
           external_id: string
           fail_count: number

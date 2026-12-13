@@ -65,7 +65,12 @@ export function WatchView({
         <p className="mt-1 text-sm text-muted">{meta}</p>
         {description && description.trim() ? (
           <details className="mt-3 rounded-xl border border-line bg-surface">
-            <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-medium">Open description</summary>
+            <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 text-sm font-medium">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h10" />
+              </svg>
+              Open description
+            </summary>
             <p className="whitespace-pre-wrap break-words border-t border-line px-4 py-3 text-sm leading-relaxed">
               <Linkified text={description.trim()} />
             </p>
@@ -73,6 +78,9 @@ export function WatchView({
         ) : null}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row">
           <LinkButton href={backHref} variant="secondary">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mr-2">
+              <path d="M19 12H5M11 6l-6 6 6 6" />
+            </svg>
             {backLabel}
           </LinkButton>
           <LinkButton href={watchUrl(videoId)} variant="quiet">

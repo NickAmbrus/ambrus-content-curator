@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { FeedCardItem } from "@/adapters/types";
 import type { PageInfo } from "@/core/paging";
 import { Card, LinkButton } from "@/components/ui";
+import { ScrollFeed } from "./ScrollFeed";
 import { VideoCard } from "./VideoCard";
 
 /**
@@ -24,6 +25,7 @@ export function FeedView({
   emptyNote,
   timeUp,
   tabs,
+  scroll,
 }: {
   items: FeedCardItem[];
   page: PageInfo;
@@ -41,6 +43,8 @@ export function FeedView({
   timeUp?: { note: ReactNode };
   /** Shown when the digest keeps its suggestions in their own list. */
   tabs?: ReactNode;
+  /** Show the page as a column of players: the one on screen plays. Used by the Quick scroll goal. */
+  scroll?: { onStarted?: (position: number) => void };
 }) {
   if (total === 0) {
     return (
@@ -61,11 +65,25 @@ export function FeedView({
         </p>
       )}
 
-      <ol className="flex flex-col gap-3">
-        {items.map((item) => (
-          <VideoCard key={item.position} item={item} now={now} topicLabels={topicLabels} />
-        ))}
-      </ol>
+      {scroll ? (
+        <ScrollFeed
+          onStarted={scroll.onStarted}
+          items={items.map((i) => ({
+            position: i.position,
+            videoId: i.externalId,
+            title: i.title,
+            sourceTitle: i.sourceTitle,
+            upright: i.isShort,
+            href: i.href,
+          }))}
+        />
+      ) : (
+        <ol className="flex flex-col gap-3">
+          {items.map((item) => (
+            <VideoCard key={item.position} item={item} now={now} topicLabels={topicLabels} />
+          ))}
+        </ol>
+      )}
 
       {timeUp ? (
         <Card className="mt-8 text-center">

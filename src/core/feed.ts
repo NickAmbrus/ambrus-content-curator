@@ -15,14 +15,20 @@ export interface FeedOptions {
   trending: boolean;
   /** Item ids this person already received in earlier digests. */
   alreadyDelivered?: ReadonlySet<string>;
-  /** At most this many videos from one channel per digest. */
+  /** At most this many new videos from one channel per digest. */
   perSourceCap?: number;
+  /** With earlier videos filling the digest: at most this many videos from one channel in all. */
+  fillPerSourceCap?: number;
+  /** With earlier videos filling the digest: stop filling at this many videos from followed channels. */
+  fillTarget?: number;
   /** What the feed is for. Defaults to everything new. */
   rule?: ModeRule;
 }
 
 /** A digest never holds more followed videos than this, whatever the settings say. */
 export const HARD_MAX_FOLLOWED = 200;
+/** Filling with earlier videos stops here unless the reader set a limit of their own. */
+export const FILL_TARGET = 100;
 /** A separate list of suggestions never holds more than this. */
 export const MAX_SEPARATE_SUGGESTIONS = 12;
 
@@ -112,7 +118,28 @@ export function buildFeed(candidates: readonly Candidate[], opts: FeedOptions): 
 
   const byGoal = (a: Candidate, b: Candidate) =>
     ordered && comesFirst(a) !== comesFirst(b) ? (comesFirst(a) ? -1 : 1) : newestFirst(a, b);
-  const following = capPerSource(unique.filter((c) => c.reason === "following").sort(byGoal), perSource).slice(0, maxFollowed);
+  // New videos come first, at most `perSource` per channel. After them the digest fills up with
+  // what is left: more of the new ones, then earlier videos never shown, then ones shown and not opened.
+  const rank = (c: Candidate) => (c.seen === "shown" ? 2 : c.seen === "earlier" ? 1 : 0);
+  const followed = unique.filter((c) => c.reason === "following").sort((a, b) => rank(a) - rank(b) || byGoal(a, b));
+  // A digest needs at least one video that was never in a digest before.
+  if (!followed.some((c) => rank(c) < 2)) return [];
+  const fresh = capPerSource(followed.filter((c) => rank(c) === 0), perSource);
+  const taken = new Set(fresh.map((c) => c.id));
+  const perChannel = new Map<string, number>();
+  for (const c of fresh) perChannel.set(c.sourceId, (perChannel.get(c.sourceId) ?? 0) + 1);
+  const fillCap = Math.max(perSource, opts.fillPerSourceCap ?? 8);
+  const target = Math.max(fresh.length, opts.maxItems == null ? (opts.fillTarget ?? FILL_TARGET) : maxFollowed);
+  const fill: Candidate[] = [];
+  for (const c of followed) {
+    if (fresh.length + fill.length >= target) break;
+    if (taken.has(c.id)) continue;
+    const n = perChannel.get(c.sourceId) ?? 0;
+    if (n >= fillCap) continue;
+    perChannel.set(c.sourceId, n + 1);
+    fill.push(c);
+  }
+  const following = [...fresh, ...fill].slice(0, maxFollowed);
   if (following.length === 0) return [];
   const pages = Math.ceil(following.length / perPage);
 

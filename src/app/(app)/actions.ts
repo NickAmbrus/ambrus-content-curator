@@ -288,6 +288,7 @@ export async function saveSettings(prev: SaveState, formData: FormData): Promise
   update.suggest_per_page = perPage;
   update.discovery = perPage === 0 ? "off" : "low";
   update.suggest_separate = formData.get("suggest_separate") === "on";
+  update.fill_earlier = formData.get("fill_earlier") === "on";
   const rawMax = String(formData.get("max_items") ?? "").trim();
   if (rawMax === "" || rawMax === "0") update.max_items = null;
   else {
@@ -544,4 +545,19 @@ export async function deleteAccount() {
   if (error) redirect("/settings?err=delete#account");
   await supabase.auth.signOut({ scope: "local" });
   redirect("/?deleted=1");
+}
+
+/** A video in the scrolling column started to play: mark it opened, as the watch page does. */
+export async function markOpened(feedId: string, position: number) {
+  const user = await requireUser();
+  if (!/^[0-9a-f-]{36}$/i.test(feedId) || !Number.isInteger(position) || position < 0) return;
+  const supabase = await createClient();
+  const { data: feed } = await supabase.from("feeds").select("id").eq("id", feedId).eq("user_id", user.id).maybeSingle();
+  if (!feed) return;
+  await createAdminClient()
+    .from("feed_items")
+    .update({ opened_at: new Date().toISOString() })
+    .eq("feed_id", feed.id)
+    .eq("position", position)
+    .is("opened_at", null);
 }

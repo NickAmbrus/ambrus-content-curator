@@ -88,3 +88,12 @@ For anything that failed: the phone model, the iOS or Android version, which lin
 7. **Import on the phone.** Settings, Channels, "Bring over all your YouTube subscriptions at once", "On a phone". Follow the steps there (desktop version of the YouTube page, Select all, Copy, paste). I could not try this on a real phone.
 8. **Time limit.** Set 1 minute, watch for a minute, go back to the digest. It shows no further pages and says when the next digest arrives.
 9. **Email.** Add a digest time with "5 minutes from now". The email has the button on top, your month, then thumbnails. Every link opens the app. Unsubscribe at the bottom works with one press.
+
+
+## Added after feedback round three (13 Dec 2026)
+
+1. **Full screen button.** It is in the control row now. Press it, also in landscape. The video fills the screen.
+2. **Hiding controls.** While the video plays in full screen, the controls go away after a few seconds. Tap the thin strip at the bottom edge: they come back for 10 seconds. Tap the small icon at the right end of the strip: full screen ends.
+3. **Quick scroll.** Pick the Quick scroll goal. Scroll slowly: the video in the middle plays, the others stop. Press "Turn sound on" once. On an iPhone a later video may wait for a tap before it plays with sound. Next page is at the bottom.
+4. **Search.** Top bar, Search. Type a word from a video title of one of your channels.
+5. **Bigger digests.** A digest now has up to 100 videos on about 25 pages.

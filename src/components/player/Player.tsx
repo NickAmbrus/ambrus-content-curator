@@ -7,7 +7,7 @@ import type { Chapter } from "@/core/types";
 import { formatDuration } from "@/lib/format";
 
 /* The small part of YouTube's IFrame Player API this component uses. */
-interface YTPlayer {
+export interface YTPlayer {
   playVideo(): void;
   pauseVideo(): void;
   stopVideo(): void;
@@ -48,7 +48,7 @@ declare global {
 }
 
 let apiPromise: Promise<YTNamespace> | null = null;
-function loadApi(): Promise<YTNamespace> {
+export function loadApi(): Promise<YTNamespace> {
   if (apiPromise) return apiPromise;
   apiPromise = new Promise((resolve, reject) => {
     if (window.YT?.Player) return resolve(window.YT);
@@ -148,7 +148,8 @@ export function Player({
   const [fill, setFill] = useState(false);
   const [rate, setRate] = useState(1);
   const [tapHint, setTapHint] = useState(false);
-  const [canFullscreen, setCanFullscreen] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const [controlsShown, setControlsShown] = useState(true);
   const statusRef = useRef<Status>("loading");
   useEffect(() => {
     statusRef.current = status;
@@ -158,7 +159,6 @@ export function Player({
     let cancelled = false;
     const host = holder.current;
     if (!host) return;
-    setCanFullscreen(typeof document !== "undefined" && !!document.fullscreenEnabled);
     const target = document.createElement("div");
     host.appendChild(target);
 
@@ -296,7 +296,11 @@ export function Player({
   // Where the browser refuses real full screen (iPhones, some embedded browsers), the player
   // fills the window instead. Both look the same and both leave through the same button.
   useEffect(() => {
-    const onChange = () => setIsFull(document.fullscreenElement != null && document.fullscreenElement === shell.current);
+    const onChange = () => {
+      const real = document.fullscreenElement != null && document.fullscreenElement === shell.current;
+      setIsFull(real);
+      if (real) setFill(false);
+    };
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
@@ -320,6 +324,7 @@ export function Player({
     }
     if (fill) {
       setFill(false);
+      setRefused(false);
       return;
     }
     const el = shell.current;
@@ -327,9 +332,50 @@ export function Player({
       setFill(true);
       return;
     }
-    el.requestFullscreen().catch(() => setFill(true));
+    // Some browsers refuse, and some never answer at all. Either way the player fills the window.
+    let answered = false;
+    el.requestFullscreen()
+      .then(() => {
+        answered = true;
+      })
+      .catch(() => {
+        answered = true;
+        setRefused(true);
+        setFill(true);
+      });
+    window.setTimeout(() => {
+      if (!answered && !document.fullscreenElement) setFill(true);
+    }, 700);
   }, [fill]);
   const big = isFull || fill;
+
+  // In full screen the controls step aside while the video plays. They return when the mouse
+  // moves over them or the strip at the bottom, on a tap outside the video, and on any key.
+  // The app cannot see the mouse over the video itself, and may not cover the video to find out,
+  // so a thin strip with the way out stays at the bottom edge.
+  const playingNow = status === "playing" || status === "buffering";
+  useEffect(() => {
+    if (!big || !playingNow) return;
+    let timer = window.setTimeout(() => setControlsShown(false), 3500);
+    const wake = (ms: number) => {
+      setControlsShown(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setControlsShown(false), ms);
+    };
+    const onMove = () => wake(3500);
+    const onPress = () => wake(10_000);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerdown", onPress);
+    window.addEventListener("keydown", onPress);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onPress);
+      window.removeEventListener("keydown", onPress);
+      setControlsShown(true);
+    };
+  }, [big, playingNow]);
+  const controlsVisible = !big || !playingNow || controlsShown;
 
   const chooseRate = useCallback((r: number) => {
     setRate(r);
@@ -363,7 +409,7 @@ export function Player({
 
   return (
     <div>
-      <div ref={shell} className={big ? "fixed inset-0 z-50 flex flex-col bg-bg" : ""}>
+      <div ref={shell} className={big ? `fixed inset-0 z-50 flex flex-col ${controlsVisible ? "bg-bg" : "bg-black"}` : ""}>
         {/* The player. Nothing may be positioned over this box. */}
         <div
           ref={holder}
@@ -383,6 +429,23 @@ export function Player({
                 {backLabel}
               </LinkButton>
             </div>
+          </div>
+        ) : !controlsVisible ? (
+          <div className="flex h-7 shrink-0 items-center gap-3 bg-black pl-3" aria-label="Video controls" role="group">
+            <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-white/20" aria-hidden="true">
+              <div className="h-full bg-white/70" style={{ width: `${duration > 0 ? Math.min(100, (time / duration) * 100) : 0}%` }} />
+            </div>
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-label="Exit full screen"
+              title="Exit full screen"
+              className="flex h-7 w-10 items-center justify-center text-white/70 hover:text-white"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+              </svg>
+            </button>
           </div>
         ) : (
           <div className={big ? "shrink-0 px-4 pb-3 pt-1" : "mt-3"} aria-label="Video controls" role="group">
@@ -428,7 +491,25 @@ export function Player({
               <Button variant="secondary" onClick={toggleMute} disabled={!controlsReady} aria-pressed={muted}>
                 {muted ? "Unmute" : "Mute"}
               </Button>
-              <label className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm">
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Playback speed">
+                <span className="px-1 text-sm text-muted">Speed</span>
+                {RATES.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => chooseRate(r)}
+                    disabled={!controlsReady}
+                    aria-pressed={rate === r}
+                    aria-label={`Speed ${r} times`}
+                    className={`inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl border px-2 text-sm font-medium tabular-nums disabled:opacity-50 ${
+                      rate === r ? "border-accent bg-accent text-white" : "border-line bg-surface hover:bg-surface-2"
+                    }`}
+                  >
+                    {r}×
+                  </button>
+                ))}
+              </div>
+              <label className="inline-flex min-h-12 min-w-44 flex-1 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm">
                 <span className="text-muted">Volume</span>
                 <input
                   type="range"
@@ -439,34 +520,18 @@ export function Player({
                   value={muted ? 0 : volume}
                   disabled={!controlsReady}
                   onChange={(e) => changeVolume(Number(e.target.value))}
-                  className="h-8 w-24 accent-[var(--accent)]"
+                  className="h-8 min-w-0 flex-1 accent-[var(--accent)]"
                 />
               </label>
-              {canFullscreen ? (
-                <Button variant="secondary" onClick={toggleFullscreen} disabled={!controlsReady}>
-                  {big ? "Exit full screen" : "Full screen"}
-                </Button>
-              ) : null}
+              <Button variant="secondary" onClick={toggleFullscreen} disabled={!controlsReady}>
+                {big ? "Exit full screen" : "Full screen"}
+              </Button>
             </div>
-
-            <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Playback speed">
-              <span className="text-sm text-muted">Speed</span>
-              {RATES.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => chooseRate(r)}
-                  disabled={!controlsReady}
-                  aria-pressed={rate === r}
-                  aria-label={`Speed ${r} times`}
-                  className={`inline-flex min-h-11 min-w-14 items-center justify-center rounded-xl border px-3 text-sm font-medium tabular-nums disabled:opacity-50 ${
-                    rate === r ? "border-accent bg-accent text-white" : "border-line bg-surface hover:bg-surface-2"
-                  }`}
-                >
-                  {r}×
-                </button>
-              ))}
-            </div>
+            {refused && fill ? (
+              <p className="mt-2 text-sm text-muted">
+                Your browser did not allow full screen, so the video fills the window. F11 hides the browser bars too.
+              </p>
+            ) : null}
           </div>
         )}
       </div>

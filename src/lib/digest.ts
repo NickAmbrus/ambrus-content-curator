@@ -57,6 +57,7 @@ export async function createDigest(
     categoryId: r.category_id,
     title: r.title,
     reason: r.reason as Reason,
+    seen: r.seen as Candidate["seen"],
   }));
 
   const entries = buildFeed(candidates, {

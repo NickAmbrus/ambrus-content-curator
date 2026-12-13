@@ -7,9 +7,10 @@ import { LinkSpinner } from "@/components/ui/pending";
 const TABS = [
   { href: "/home", label: "Curator", match: (p: string) => p.startsWith("/home") || p.startsWith("/f/") || p.startsWith("/onboarding") },
   { href: "/focus", label: "Focus Feed", match: (p: string) => p.startsWith("/focus") },
+  { href: "/search", label: "Search", match: (p: string) => p.startsWith("/search") || p.startsWith("/v/") },
 ];
 
-/** The two parts of the app side by side: Curator for YouTube digests, Focus Feed for the rest. */
+/** The parts of the app side by side: Curator for YouTube digests, Focus Feed for the rest, and search in your channels. */
 export function AppNav() {
   const path = usePathname() ?? "";
   const settings = path.startsWith("/settings");
@@ -24,7 +25,7 @@ export function AppNav() {
                 key={t.href}
                 href={t.href}
                 aria-current={active ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-3 font-semibold tracking-tight hover:bg-surface-2 ${
+                className={`inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-semibold tracking-tight hover:bg-surface-2 sm:gap-2 sm:px-3 ${
                   active ? "text-text" : "text-muted"
                 }`}
               >
@@ -37,7 +38,7 @@ export function AppNav() {
         <Link
           href="/settings"
           aria-current={settings ? "page" : undefined}
-          className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-surface-2 hover:text-text ${settings ? "text-text" : "text-muted"}`}
+          className={`inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm hover:bg-surface-2 hover:text-text sm:gap-2 sm:px-3 ${settings ? "text-text" : "text-muted"}`}
         >
           <LinkSpinner className="size-4" />
           Settings

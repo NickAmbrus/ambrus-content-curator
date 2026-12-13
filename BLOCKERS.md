@@ -36,3 +36,10 @@ Nothing here stops the app from working. Each point needs a decision or a step f
 4. **Email landing in Promotions.** Gmail decides the tab by itself. What helps: drag one Curator email to Primary and answer "Yes" when Gmail asks to do this for future messages. Digest emails now carry a one-press Unsubscribe header, which mail providers want to see. My DNS lookup found the SPF record for the sending address and found no DMARC record for curator.nickambrus.com. A DMARC record is one DNS entry at Hostinger (type TXT, name `_dmarc.curator`, value `v=DMARC1; p=none;`). I can add it in your Hostinger panel if you say so. Thumbnails in the email make Promotions somewhat more likely, and you asked for them, so they stay.
 5. **Free-text AI goals.** Unchanged from round one. The custom goals are rules you fill in. A box where you write anything and an AI reads it costs money per digest, and you said you do not want to pay.
 6. **Server region per user.** Not possible with one copy of the app. The database is in Frankfurt and the servers are next to it.
+
+
+## Open after round three (13 Dec 2026)
+
+1. **Donation link.** Still hidden. Send the address of your donation page and it shows in Settings, the site footer and the email.
+2. **AI for custom goals.** Free for you only if each person pastes their own AI key. Say "add bring-your-own-key" if you want it next to the rule form.
+3. **Search across all of YouTube.** Possible within YouTube's free allowance of about 100 searches a day for the whole app. Say so if you want it with a visible daily counter.

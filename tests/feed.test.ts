@@ -72,12 +72,34 @@ describe("buildFeed", () => {
     expect(out.map((e) => e.id)).toEqual([fresh.id]);
   });
 
-  it("limits how many videos one channel gets", () => {
+  it("puts three new videos per channel first and lets one channel have eight at most", () => {
     const flood = Array.from({ length: 10 }, () => video({ sourceId: "loud" }));
     const quiet = video({ sourceId: "quiet", hoursAgo: 500 });
-    const out = buildFeed([...flood, quiet], base);
-    expect(out.filter((e) => flood.some((f) => f.id === e.id))).toHaveLength(3);
-    expect(out.map((e) => e.id)).toContain(quiet.id);
+    const out = buildFeed([...flood, quiet], base).map((e) => e.id);
+    expect(out.filter((id) => flood.some((f) => f.id === id))).toHaveLength(8);
+    // The quiet channel is not pushed behind the loud one's fourth video.
+    expect(out.indexOf(quiet.id)).toBe(3);
+  });
+
+  it("fills up with earlier videos after the new ones, and with shown ones last", () => {
+    const fresh = video({ hoursAgo: 2, seen: "new" });
+    const earlier = video({ hoursAgo: 300, seen: "earlier" });
+    const shown = video({ hoursAgo: 1, seen: "shown" });
+    const out = buildFeed([shown, earlier, fresh], base).map((e) => e.id);
+    expect(out).toEqual([fresh.id, earlier.id, shown.id]);
+  });
+
+  it("stops filling at the target and respects the reader's own limit", () => {
+    const many = Array.from({ length: 150 }, () => video({ seen: "earlier" }));
+    const one = video({ hoursAgo: 0, seen: "new" });
+    expect(buildFeed([...many, one], { ...base, maxItems: null })).toHaveLength(100);
+    expect(buildFeed([...many, one], { ...base, maxItems: null, fillTarget: 20 })).toHaveLength(20);
+    expect(buildFeed([...many, one], { ...base, maxItems: 7 })).toHaveLength(7);
+  });
+
+  it("builds no digest when everything was shown before", () => {
+    expect(buildFeed([video({ seen: "shown" }), video({ seen: "shown" })], base)).toEqual([]);
+    expect(buildFeed([video({ seen: "shown" }), video({ seen: "earlier" })], base)).toHaveLength(2);
   });
 
   it("adds no suggestions when discovery is off", () => {

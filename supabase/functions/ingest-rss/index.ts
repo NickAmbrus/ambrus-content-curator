@@ -32,6 +32,10 @@ const SPACING_MS = 300;
 const FETCH_TIMEOUT_MS = 10_000;
 const USER_AGENT = "AmbrusContentCurator/1.0 (feed reader)";
 const FALLBACK_AFTER_FAILS = 3;
+/** Older uploads are fetched once per followed channel: this far back, this many at most, this many channels per run. */
+const BACKFILL_DAYS = 90;
+const BACKFILL_MAX = 50;
+const BACKFILL_PER_RUN = 4;
 
 interface Source {
   id: string;
@@ -49,6 +53,8 @@ interface Counts {
   new_items: number;
   fallback_used: number;
   fallback_skipped_quota: number;
+  backfilled: number;
+  backfill_items: number;
   left_for_next_run: number;
   statuses: Record<string, number>;
   errors: string[];
@@ -67,13 +73,13 @@ async function fetchFeed(channelId: string, timeoutMs: number): Promise<{ status
   }
 }
 
-async function fallbackFromApi(admin: Admin, source: Source, nowMs: number): Promise<number> {
+async function fallbackFromApi(admin: Admin, source: Source, nowMs: number, maxResults = 15, maxAgeDays = MAX_ITEM_AGE_DAYS): Promise<number> {
   const body = await ytGet(
     "playlistItems",
-    { part: "snippet,contentDetails", maxResults: 15, playlistId: source.uploads_playlist_id! },
+    { part: "snippet,contentDetails", maxResults, playlistId: source.uploads_playlist_id! },
     Deno.env.get("YOUTUBE_API_KEY"),
   );
-  const cutoff = nowMs - MAX_ITEM_AGE_DAYS * DAY_MS;
+  const cutoff = nowMs - maxAgeDays * DAY_MS;
   const rows: NewItem[] = [];
   for (const it of body.items ?? []) {
     const videoId = it?.contentDetails?.videoId;
@@ -152,7 +158,7 @@ Deno.serve(async (req) => {
   const deadline = started + BUDGET_MS;
   const counts: Counts = {
     due: 0, checked: 0, fetched: 0, failed: 0, new_items: 0, fallback_used: 0,
-    fallback_skipped_quota: 0, left_for_next_run: 0, statuses: {}, errors: [],
+    fallback_skipped_quota: 0, backfilled: 0, backfill_items: 0, left_for_next_run: 0, statuses: {}, errors: [],
   };
   let admin: Admin;
   try {
@@ -195,6 +201,24 @@ Deno.serve(async (req) => {
           .update({ next_fetch_at: new Date(Date.now() + 15 * MINUTE_MS).toISOString() })
           .eq("id", due[i].id)
           .lte("next_fetch_at", new Date().toISOString());
+      }
+    }
+
+    // With time left: older uploads for followed channels that have none yet. One API unit each.
+    if (Date.now() < deadline - 12_000) {
+      const { data: todo, error: todoError } = await admin.rpc("sources_to_backfill", { p_limit: BACKFILL_PER_RUN });
+      if (todoError) throw new Error(`sources_to_backfill: ${todoError.message}`);
+      for (const source of (todo ?? []) as Source[]) {
+        if (Date.now() >= deadline - 8_000) break;
+        if (!(await reserveQuota(admin, "general", 1, await cap()))) break;
+        try {
+          counts.backfill_items += await fallbackFromApi(admin, source, Date.now(), BACKFILL_MAX, BACKFILL_DAYS);
+          counts.backfilled++;
+        } catch (e) {
+          if (counts.errors.length < 10) counts.errors.push(`backfill ${source.external_id}: ${describeError(e)}`);
+        }
+        // Marked either way, so a channel whose list cannot be read does not use a unit on every run.
+        await admin.from("sources").update({ backfilled_at: new Date().toISOString() }).eq("id", source.id);
       }
     }
   } catch (e) {
