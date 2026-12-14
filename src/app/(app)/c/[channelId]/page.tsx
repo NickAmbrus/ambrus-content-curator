@@ -71,7 +71,7 @@ export default async function ChannelPage({
     ? await supabase.from("follows").select("source_id").eq("user_id", profile.user_id).eq("source_id", source.id).maybeSingle()
     : { data: null };
   const subscribers = subscribersLabel(channel.subscribers);
-  const links = channelLinks(channel);
+  const links = channelLinks(channel.description);
 
   return (
     <PageShell>
@@ -107,9 +107,9 @@ export default async function ChannelPage({
         )}
       </div>
 
-      <details open className="mt-5 rounded-xl border border-line bg-surface">
-        <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">About</summary>
-        {channel.description ? (
+      {channel.description ? (
+        <details open className="mt-5 rounded-xl border border-line bg-surface">
+          <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">About</summary>
           <p className="whitespace-pre-line break-words border-t border-line px-4 py-3 text-sm text-muted">
             {linkParts(channel.description).map((part, i) =>
               part.href ? (
@@ -121,20 +121,22 @@ export default async function ChannelPage({
               ),
             )}
           </p>
-        ) : null}
-        <div className="border-t border-line px-4 py-3">
-          <p className="text-sm font-medium">Links</p>
-          <ul className="mt-1 flex flex-col">
-            {links.map((link) => (
-              <li key={link.href}>
-                <a href={link.href} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-11 items-center break-all text-sm underline">
-                  {link.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </details>
+          {links.length > 0 ? (
+            <div className="border-t border-line px-4 py-3">
+              <p className="text-sm font-medium">Links</p>
+              <ul className="mt-1 flex flex-col">
+                {links.map((link) => (
+                  <li key={link.href}>
+                    <a href={link.href} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-11 items-center break-all text-sm underline">
+                      {link.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </details>
+      ) : null}
 
       <p className="mb-3 mt-6 text-sm text-muted">{videos.length > 0 ? `The ${videos.length} newest videos` : "No videos to show."}</p>
       <ol className="flex flex-col gap-3">

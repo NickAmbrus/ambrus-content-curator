@@ -6,19 +6,19 @@ import { LinkSpinner } from "@/components/ui/pending";
 
 const TABS = [
   { href: "/home", label: "Curator", match: (p: string) => p.startsWith("/home") || p.startsWith("/f/") || p.startsWith("/onboarding") },
-  { href: "/focus", label: "Focus Feed", match: (p: string) => p.startsWith("/focus") },
   { href: "/search", label: "Search", match: (p: string) => p.startsWith("/search") || p.startsWith("/v/") || p.startsWith("/y/") || p.startsWith("/c/") },
+  { href: "/focus", label: "Focus Feed", match: (p: string) => p.startsWith("/focus") },
 ];
 
-/** The parts of the app side by side: Curator for YouTube digests, Focus Feed for the rest, and YouTube search. */
-export function AppNav() {
+/** The parts of the app side by side. Focus Feed shows only for people who switched it on in Settings. */
+export function AppNav({ focus = false }: { focus?: boolean }) {
   const path = usePathname() ?? "";
   const settings = path.startsWith("/settings");
   return (
     <header className="border-b border-line">
       <div className="mx-auto flex min-h-14 w-full max-w-3xl items-center justify-between gap-2 px-2 pt-[env(safe-area-inset-top)] sm:px-4">
         <nav className="flex items-center gap-1" aria-label="Parts of the app">
-          {TABS.map((t) => {
+          {TABS.filter((t) => focus || t.href !== "/focus").map((t) => {
             const active = t.match(path);
             return (
               <Link

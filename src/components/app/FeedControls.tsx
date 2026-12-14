@@ -1,4 +1,4 @@
-import { goalChoices, resolveRule } from "@/core/modes";
+import { CREATOR_GOAL, goalChoices, resolveRule } from "@/core/modes";
 import type { Profile } from "@/lib/supabase/server";
 import { QuickChoice } from "./QuickChoice";
 
@@ -20,12 +20,15 @@ export function FeedControls({ profile, hasChannels }: { profile: Profile; hasCh
         <QuickChoice
           name="mode"
           current={profile.feed_mode}
-          options={goals.map((g) => ({
-            value: g.mode,
-            label: g.label,
-            title: g.description,
-            setupHref: g.ready ? undefined : `/settings?edit=${g.mode}#goal`,
-          }))}
+          options={[
+            ...goals.map((g) => ({
+              value: g.mode,
+              label: g.label,
+              title: g.description,
+              setupHref: g.ready ? undefined : `/settings?edit=${g.mode}#goal`,
+            })),
+            { value: "creator", label: CREATOR_GOAL.label, title: CREATOR_GOAL.description, href: CREATOR_GOAL.href },
+          ]}
         />
         <p className="mt-2 text-sm text-muted">{rule.description}</p>
       </div>

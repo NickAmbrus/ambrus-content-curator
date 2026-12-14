@@ -85,11 +85,10 @@ describe("channel page", () => {
     ]);
   });
 
-  it("lists the channel on YouTube first, then each address once", () => {
-    const id = `UC${"b".repeat(22)}`;
-    expect(channelLinks({ id, handle: "@hamza97", description: "Self improvement" })).toEqual([{ label: "youtube.com/@hamza97", href: "https://www.youtube.com/@hamza97" }]);
-    const links = channelLinks({ id, handle: null, description: "https://www.example.com/shop/ and https://www.example.com/shop/ and http://insta.example/me" });
-    expect(links.map((l) => l.label)).toEqual(["The channel on YouTube", "example.com/shop", "insta.example/me"]);
-    expect(links[0].href).toBe(youtubeChannelUrl(id));
+  it("lists each address of the about text once, and nothing else", () => {
+    expect(channelLinks("Self improvement")).toEqual([]);
+    const links = channelLinks("https://www.example.com/shop/ and https://www.example.com/shop/ and http://insta.example/me");
+    expect(links.map((l) => l.label)).toEqual(["example.com/shop", "insta.example/me"]);
+    expect(links[0].href).toBe("https://www.example.com/shop/");
   });
 });

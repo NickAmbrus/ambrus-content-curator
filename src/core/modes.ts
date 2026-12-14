@@ -82,6 +82,16 @@ export const MODE_RULES: Record<BuiltInMode, ModeRule> = {
   },
 };
 
+/**
+ * The last choice in the goal row. It changes nothing about the digest:
+ * it opens Search, where the reader types a creator's name and opens the channel.
+ */
+export const CREATOR_GOAL = {
+  label: "Check on a specific creator",
+  description: "Opens Search. Type the creator's name and open the channel.",
+  href: "/search?creator=1",
+} as const;
+
 /** A goal the reader wrote. Stored in the profile as plain data. */
 export interface CustomGoal {
   name: string;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useFormStatus } from "react-dom";
 import { quickSet } from "@/app/(app)/actions";
-import { EstimatedProgress, Spinner } from "@/components/ui/pending";
+import { EstimatedProgress, LinkSpinner, Spinner } from "@/components/ui/pending";
 
 export interface QuickOption {
   value: string;
@@ -12,6 +12,8 @@ export interface QuickOption {
   title?: string;
   /** Where a choice that is not set up yet leads. It is drawn grey. */
   setupHref?: string;
+  /** A choice that opens another part of the app and leaves the setting as it is. */
+  href?: string;
 }
 
 function Chips({ name, options, current }: { name: string; options: QuickOption[]; current: string }) {
@@ -21,7 +23,17 @@ function Chips({ name, options, current }: { name: string; options: QuickOption[
     <>
       <div className="flex flex-wrap gap-2">
         {options.map((o) =>
-          o.setupHref ? (
+          o.href ? (
+            <Link
+              key={o.value}
+              href={o.href}
+              title={o.title}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+            >
+              <LinkSpinner className="size-4" />
+              {o.label}
+            </Link>
+          ) : o.setupHref ? (
             <Link
               key={o.value}
               href={o.setupHref}

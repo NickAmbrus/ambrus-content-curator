@@ -417,6 +417,7 @@ export type Database = {
           email_digest: boolean
           feed_mode: string
           fill_earlier: boolean
+          focus_enabled: boolean
           hidden_modes: string[]
           hide_shorts: boolean
           max_items: number | null
@@ -442,6 +443,7 @@ export type Database = {
           email_digest?: boolean
           feed_mode?: string
           fill_earlier?: boolean
+          focus_enabled?: boolean
           hidden_modes?: string[]
           hide_shorts?: boolean
           max_items?: number | null
@@ -466,6 +468,7 @@ export type Database = {
           email_digest?: boolean
           feed_mode?: string
           fill_earlier?: boolean
+          focus_enabled?: boolean
           hidden_modes?: string[]
           hide_shorts?: boolean
           max_items?: number | null

@@ -32,6 +32,20 @@ const ERR: Record<string, string> = {
   delete: "The account could not be deleted. Please try again.",
 };
 
+/** The parts of Settings, in page order. Shown as a row of jumps at the top. */
+const SECTIONS = [
+  { id: "channels", label: "Channels" },
+  { id: "times", label: "Digest times" },
+  { id: "goal", label: "Goal" },
+  { id: "reading", label: "Limits" },
+  { id: "advanced", label: "Advanced options" },
+  { id: "discovery", label: "Suggestions" },
+  { id: "email", label: "Email" },
+  { id: "reddit", label: "Reddit" },
+  { id: "notifications", label: "Notifications" },
+  { id: "account", label: "Account" },
+];
+
 function Section({ id, title, intro, children }: { id: string; title: string; intro?: string; children: React.ReactNode }) {
   return (
     <section id={id} className="scroll-mt-4 border-t border-line py-8 first:border-t-0 first:pt-0">
@@ -74,6 +88,13 @@ export default async function SettingsPage({
   return (
     <PageShell className="pb-32">
       <PageTitle sub={user.email}>Settings</PageTitle>
+      <nav className="mb-6 flex flex-wrap gap-2" aria-label="Parts of Settings">
+        {SECTIONS.filter((s) => s.id !== "reddit" || profile.focus_enabled).map((s) => (
+          <a key={s.id} href={`#${s.id}`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-4 text-sm hover:bg-surface-2">
+            {s.label}
+          </a>
+        ))}
+      </nav>
       {flash ? (
         <div className="mb-6" role="status">
           <Notice>{flash}</Notice>
@@ -160,9 +181,11 @@ export default async function SettingsPage({
                 className="max-w-40"
               />
             </Field>
-            <details className="rounded-xl border border-line">
-              <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">Advanced options</summary>
-              <div className="flex flex-col gap-5 border-t border-line p-4">
+          </div>
+        </Section>
+
+        <Section id="advanced" title="Advanced options" intro="Timezone, Shorts, page size and Focus Feed.">
+          <div className="flex flex-col gap-5">
                 <Field label="Timezone" hint="Automatic follows this device, including summer time changes.">
                   <TimezoneSelect current={profile.timezone} auto={profile.timezone_auto} form={F} />
                 </Field>
@@ -183,8 +206,16 @@ export default async function SettingsPage({
                 <Field label="Most videos in one digest (optional)" hint="Leave empty for the usual size. Of the new videos, one channel gets 3 per digest at most.">
                   <Input type="number" name="max_items" form={F} min={1} max={200} inputMode="numeric" placeholder="No limit" defaultValue={profile.max_items ?? ""} className="max-w-40" />
                 </Field>
-              </div>
-            </details>
+                <div>
+                  <input type="hidden" name="focus_present" value="1" form={F} />
+                  <ToggleRow
+                    name="focus_enabled"
+                    form={F}
+                    defaultChecked={profile.focus_enabled}
+                    label="Show Focus Feed"
+                    hint="Adds Focus Feed to the top bar: one link to today's top posts for each subreddit you pick. Off leaves the app with YouTube only."
+                  />
+                </div>
           </div>
         </Section>
 
@@ -305,6 +336,7 @@ export default async function SettingsPage({
         </Section>
       ) : null}
 
+      {profile.focus_enabled ? (
       <Section id="reddit" title="Reddit">
         <p className="text-sm">
           Your subreddits moved to{" "}
@@ -314,6 +346,7 @@ export default async function SettingsPage({
           . Add and remove them there.
         </p>
       </Section>
+      ) : null}
 
       <Section id="notifications" title="Notifications" intro="How a digest tells you it is ready.">
         <div className="flex flex-col gap-6">

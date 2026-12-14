@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { addSubreddits, removeSubreddit } from "@/app/(app)/actions";
 import { subredditLinks } from "@/adapters/reddit-links";
-import { Field, Input, Notice, PageShell, PageTitle, SectionTitle } from "@/components/ui";
+import { Card, Field, Input, LinkButton, Notice, PageShell, PageTitle, SectionTitle } from "@/components/ui";
 import { RowSubmit, SubmitButton } from "@/components/ui/pending";
 import { requireOnboarded } from "@/lib/supabase/server";
 
@@ -25,6 +25,22 @@ export default async function FocusPage({
 }) {
   const sp = await searchParams;
   const { profile } = await requireOnboarded();
+  if (!profile.focus_enabled) {
+    return (
+      <PageShell>
+        <PageTitle sub="Links to today's top posts of the subreddits you pick.">Focus Feed</PageTitle>
+        <Card>
+          <p className="font-semibold">Focus Feed is switched off</p>
+          <p className="mt-1 text-muted">Switch it on in Settings, under Advanced options. Your subreddits are kept.</p>
+          <div className="mt-4">
+            <LinkButton href="/settings#advanced" variant="secondary">
+              Open Advanced options
+            </LinkButton>
+          </div>
+        </Card>
+      </PageShell>
+    );
+  }
   const links = subredditLinks(profile.subreddits);
   const flash = typeof sp.ok === "string" ? OK[sp.ok] : typeof sp.err === "string" ? ERR[sp.err] : undefined;
 

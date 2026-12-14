@@ -55,6 +55,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const typed = (typeof sp.q === "string" ? sp.q : "").replace(/\s+/g, " ").trim().slice(0, 80);
   const q = normalizeQuery(typed);
   const wantedPage = Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10);
+  const forCreator = sp.creator === "1";
   const { profile } = await requireOnboarded();
   const supabase = await createClient();
   const now = new Date();
@@ -67,8 +68,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <PageShell>
       <PageTitle sub={`Searches YouTube and shows matching channels and the top ${SEARCH_TOTAL} videos.`}>Search</PageTitle>
+      {forCreator && !q ? <p className="mb-3 text-sm">Type the creator&apos;s name. Matching channels come first in the results.</p> : null}
       <Form action="/search" className="flex gap-2">
-        <Input key={typed} type="search" name="q" defaultValue={typed} required maxLength={80} placeholder="Search YouTube" aria-label="Search words" autoFocus={!q} className="min-w-0 flex-1" />
+        <Input key={typed} type="search" name="q" defaultValue={typed} required maxLength={80} placeholder={forCreator ? "Creator's name" : "Search YouTube"} aria-label="Search words" autoFocus={!q} className="min-w-0 flex-1" />
         <SubmitButton pendingLabel="Searching">Search</SubmitButton>
       </Form>
 

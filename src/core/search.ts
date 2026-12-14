@@ -93,12 +93,11 @@ export function linkParts(text: string): TextPart[] {
   return parts;
 }
 
-/** Links shown under the about text: the channel on YouTube first, then every address the channel wrote. */
+/** Links shown under the about text: every web address the channel wrote there, each once. */
 export const CHANNEL_LINKS = 8;
-export function channelLinks(channel: { id: string; handle: string | null; description: string }): { label: string; href: string }[] {
-  const handle = channel.handle && /^@[\w.-]{3,30}$/.test(channel.handle) ? channel.handle : null;
-  const links = [{ label: handle ? `youtube.com/${handle}` : "The channel on YouTube", href: handle ? `https://www.youtube.com/${handle}` : youtubeChannelUrl(channel.id) }];
-  for (const part of linkParts(channel.description)) {
+export function channelLinks(description: string): { label: string; href: string }[] {
+  const links: { label: string; href: string }[] = [];
+  for (const part of linkParts(description)) {
     if (!part.href || links.some((l) => l.href === part.href)) continue;
     const url = new URL(part.href);
     const label = `${url.hostname.replace(/^www\./, "")}${url.pathname.replace(/\/$/, "")}`;

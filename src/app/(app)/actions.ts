@@ -302,6 +302,7 @@ export async function saveSettings(prev: SaveState, formData: FormData): Promise
   update.region = region;
   if (formData.has("trending_present")) update.trending = formData.get("trending") === "on";
   update.email_digest = formData.get("email_digest") === "on";
+  if (formData.has("focus_present")) update.focus_enabled = formData.get("focus_enabled") === "on";
 
   const { error } = await supabase.from("profiles").update(update).eq("user_id", user.id);
   if (error) return fail("save");
@@ -315,7 +316,8 @@ export async function saveSettings(prev: SaveState, formData: FormData): Promise
   if (remove.length) await supabase.from("user_topics").delete().eq("user_id", user.id).in("topic_id", remove);
   if (add.length) await supabase.from("user_topics").insert(add.map((topic_id) => ({ user_id: user.id, topic_id })));
 
-  revalidatePath("/settings");
+  // The top bar is part of the layout: it shows or hides Focus Feed with this setting.
+  revalidatePath("/", "layout");
   return { ok: true, at };
 }
 

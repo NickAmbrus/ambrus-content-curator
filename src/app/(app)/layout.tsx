@@ -10,7 +10,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <>
       {profile ? <AutoTimezone stored={profile.timezone} enabled={profile.timezone_auto} /> : null}
       {profile ? <OwnerFlag owner={Boolean(process.env.OWNER_USER_ID) && profile.user_id === process.env.OWNER_USER_ID} /> : null}
-      <AppNav />
+      <AppNav focus={Boolean(profile?.focus_enabled)} />
       {children}
     </>
   );
