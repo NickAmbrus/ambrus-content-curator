@@ -43,7 +43,9 @@ Done on 14 Dec 2026:
 - Branding passed Google's automatic check and is published.
 - The explanation of the YouTube permission is saved in Data access.
 
-Still to do, and only the owner can do it:
+- The demo video is recorded, uploaded unlisted (https://youtu.be/J057BqphcY8) and its link is saved in Data access. Steps 1 to 3 below are done and kept for a later re-record.
+
+Still to do, and only the owner can do it (step 4 is the open one):
 
 1. **Record the demo video** (1 to 2 minutes, screen recording, no sound needed). Click by click:
    1. Press `Cmd + Shift + 5`, choose "Record Entire Screen", press Record.
