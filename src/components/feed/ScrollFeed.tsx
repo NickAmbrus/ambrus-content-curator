@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PLAYER_HOST, PLAYER_VARS } from "@/adapters/youtube";
 import { loadApi, type YTPlayer } from "@/components/player/Player";
+import { LinkSpinner } from "@/components/ui/pending";
 
 export interface ScrollItem {
   position: number;
   videoId: string;
   title: string;
   sourceTitle: string;
+  /** The channel's page inside the app, when the channel is known. */
+  channelHref?: string;
   /** Shorts are upright; everything else is a wide picture. */
   upright: boolean;
   href: string;
@@ -135,7 +138,14 @@ export function ScrollFeed({ items, onStarted }: { items: ScrollItem[]; onStarte
           <div className="mt-3 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="font-medium leading-snug">{item.title}</p>
-              <p className="mt-0.5 text-sm text-muted">{item.sourceTitle}</p>
+              {item.channelHref && item.sourceTitle ? (
+                <Link href={item.channelHref} className="inline-flex min-h-11 items-center gap-2 text-sm text-muted underline" aria-label={`${item.sourceTitle}: open the channel`}>
+                  {item.sourceTitle}
+                  <LinkSpinner className="size-4" />
+                </Link>
+              ) : (
+                <p className="mt-0.5 text-sm text-muted">{item.sourceTitle}</p>
+              )}
             </div>
             <Link href={item.href} className="inline-flex min-h-11 shrink-0 items-center text-sm text-muted underline">
               Open with controls

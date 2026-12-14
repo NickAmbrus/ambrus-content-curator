@@ -436,6 +436,7 @@ export type Database = {
       playlist_items: {
         Row: {
           added_at: string
+          channel_id: string | null
           channel_title: string
           chapters: Json | null
           description: string | null
@@ -449,6 +450,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           added_at?: string
+          channel_id?: string | null
           channel_title?: string
           chapters?: Json | null
           description?: string | null
@@ -461,6 +463,7 @@ export type Database = {
         }
         Update: {
           added_at?: string
+          channel_id?: string | null
           channel_title?: string
           chapters?: Json | null
           description?: string | null

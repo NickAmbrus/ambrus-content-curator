@@ -5,6 +5,7 @@ import { UsageTracker } from "@/components/app/UsageTracker";
 import { PlaylistButton } from "@/components/player/PlaylistButton";
 import { WatchView } from "@/components/player/WatchView";
 import { PageShell } from "@/components/ui";
+import { channelPageHref } from "@/core/search";
 import type { Chapter } from "@/core/types";
 import { getBudget } from "@/lib/digest";
 import { createClient, requireOnboarded } from "@/lib/supabase/server";
@@ -28,7 +29,7 @@ export default async function SearchWatchPage({
 
   const { data: item } = await supabase
     .from("items")
-    .select("id, source_id, external_id, title, description, published_at, duration_seconds, chapters, sources(title)")
+    .select("id, source_id, external_id, title, description, published_at, duration_seconds, chapters, sources(title, external_id)")
     .eq("id", id)
     .maybeSingle();
   if (!item) notFound();
@@ -57,6 +58,7 @@ export default async function SearchWatchPage({
         videoId={item.external_id}
         title={item.title}
         sourceTitle={item.sources?.title ?? ""}
+        channelHref={channelPageHref(item.sources?.external_id, `/v/${item.id}${q ? `?q=${encodeURIComponent(q)}` : ""}`)}
         publishedAt={item.published_at}
         durationSeconds={item.duration_seconds}
         backHref={q ? `/search?q=${encodeURIComponent(q)}` : "/search"}
@@ -71,6 +73,7 @@ export default async function SearchWatchPage({
               id: item.external_id,
               title: item.title,
               channel: item.sources?.title ?? "",
+              channelId: item.sources?.external_id ?? null,
               publishedAt: item.published_at,
               duration: item.duration_seconds,
               description: item.description,

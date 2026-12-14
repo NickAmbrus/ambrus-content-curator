@@ -5,6 +5,7 @@ import { UsageTracker } from "@/components/app/UsageTracker";
 import { PlaylistButton } from "@/components/player/PlaylistButton";
 import { WatchView } from "@/components/player/WatchView";
 import { PageShell } from "@/components/ui";
+import { channelPageHref } from "@/core/search";
 import { getBudget } from "@/lib/digest";
 import { feedPageHref, getFeed, getFeedItem } from "@/lib/feeds";
 import { reasonLabel } from "@/lib/format";
@@ -51,6 +52,7 @@ export default async function WatchPage({ params }: { params: Promise<{ feedId: 
         videoId={item.externalId}
         title={item.title}
         sourceTitle={item.sourceTitle}
+        channelHref={channelPageHref(item.channelId, item.href)}
         publishedAt={item.publishedAt}
         durationSeconds={item.durationSeconds}
         backHref={backHref}
@@ -66,6 +68,7 @@ export default async function WatchPage({ params }: { params: Promise<{ feedId: 
               id: item.externalId,
               title: item.title,
               channel: item.sourceTitle,
+              channelId: item.channelId ?? null,
               publishedAt: item.publishedAt,
               duration: item.durationSeconds,
               description: item.description ?? null,

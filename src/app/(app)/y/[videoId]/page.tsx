@@ -5,7 +5,7 @@ import { UsageTracker } from "@/components/app/UsageTracker";
 import { PlaylistButton } from "@/components/player/PlaylistButton";
 import { WatchView } from "@/components/player/WatchView";
 import { PageShell } from "@/components/ui";
-import { type ChannelView, isChannelId, normalizeQuery, type SearchResult } from "@/core/search";
+import { channelList, channelPageHref, type ChannelView, isChannelId, normalizeQuery, type SearchResult } from "@/core/search";
 import { getBudget } from "@/lib/digest";
 import { createAdminClient, createClient, requireOnboarded } from "@/lib/supabase/server";
 
@@ -25,7 +25,10 @@ export default async function YoutubeWatchPage({
   const p = Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10);
   const channelId = isChannelId(sp.c) ? sp.c : null;
   const searchHref = typed ? `/search?q=${encodeURIComponent(typed)}${p > 1 ? `&p=${p}` : ""}` : "/search";
-  const back = channelId ? `/c/${channelId}${typed ? `?q=${encodeURIComponent(typed)}` : ""}` : searchHref;
+  // The part of the channel page the video was opened from: long videos, Shorts or live streams.
+  const show = channelList(sp.show);
+  const channelQuery = new URLSearchParams({ ...(show === "videos" ? {} : { show }), ...(typed ? { q: typed } : {}) }).toString();
+  const back = channelId ? `/c/${channelId}${channelQuery ? `?${channelQuery}` : ""}` : searchHref;
   const { profile } = await requireOnboarded();
   const q = normalizeQuery(typed);
   if (!/^[\w-]{11}$/.test(videoId) || (!channelId && !q)) redirect("/search");
@@ -35,7 +38,8 @@ export default async function YoutubeWatchPage({
   let video: SearchResult | undefined;
   if (channelId) {
     const { data: stored } = await createAdminClient().from("channel_cache").select("data").eq("channel_id", channelId).maybeSingle();
-    video = ((stored?.data as unknown as ChannelView | null)?.videos ?? []).find((r) => r.id === videoId);
+    const data = stored?.data as unknown as (ChannelView & { lists?: Record<string, { videos?: SearchResult[] }> }) | null;
+    video = [...(data?.videos ?? []), ...Object.values(data?.lists ?? {}).flatMap((l) => l?.videos ?? [])].find((r) => r.id === videoId);
   } else {
     const { data: stored } = await createAdminClient().from("search_cache").select("results").eq("query", q).maybeSingle();
     video = ((stored?.results ?? []) as unknown as SearchResult[]).find((r) => r.id === videoId);
@@ -60,6 +64,7 @@ export default async function YoutubeWatchPage({
         videoId={video.id}
         title={video.title}
         sourceTitle={video.channel}
+        channelHref={channelId ? back : channelPageHref(video.channelId, `/y/${video.id}?q=${encodeURIComponent(typed)}${p > 1 ? `&p=${p}` : ""}`)}
         publishedAt={video.publishedAt}
         durationSeconds={video.duration}
         backHref={back}
@@ -70,7 +75,7 @@ export default async function YoutubeWatchPage({
         extra={
           <PlaylistButton
             userId={profile.user_id}
-            video={{ id: video.id, title: video.title, channel: video.channel, publishedAt: video.publishedAt, duration: video.duration, description: video.description, chapters: video.chapters }}
+            video={{ id: video.id, title: video.title, channel: video.channel, channelId: channelId ?? video.channelId ?? null, publishedAt: video.publishedAt, duration: video.duration, description: video.description, chapters: video.chapters }}
           />
         }
       />

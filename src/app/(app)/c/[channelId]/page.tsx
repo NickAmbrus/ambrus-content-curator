@@ -5,7 +5,7 @@ import { followChannel } from "@/app/(app)/actions";
 import { VideoCard } from "@/components/feed/VideoCard";
 import { Card, LinkButton, Notice, PageShell } from "@/components/ui";
 import { LinkSpinner, SubmitButton } from "@/components/ui/pending";
-import { CHANNEL_LISTS, channelLinks, channelList, channelVideos, isChannelId, linkParts, subscribersLabel, youtubeChannelUrl } from "@/core/search";
+import { backLabel, backPath, CHANNEL_LISTS, channelLinks, channelList, channelVideos, isChannelId, linkParts, subscribersLabel, youtubeChannelUrl } from "@/core/search";
 import { channelView } from "@/lib/search";
 import { createClient, requireOnboarded } from "@/lib/supabase/server";
 
@@ -33,7 +33,10 @@ export default async function ChannelPage({
   const { channelId } = await params;
   const sp = await searchParams;
   const typed = (typeof sp.q === "string" ? sp.q : "").replace(/\s+/g, " ").trim().slice(0, 80);
-  const backHref = typed ? `/search?q=${encodeURIComponent(typed)}` : "/search";
+  // Opened from a video: Back returns there. Otherwise it returns to the search.
+  const from = backPath(sp.b);
+  const backHref = from ?? (typed ? `/search?q=${encodeURIComponent(typed)}` : "/search");
+  const backText = from ? backLabel(from) : "Back to the search";
   if (!isChannelId(channelId)) redirect("/search");
   const { profile } = await requireOnboarded();
   const supabase = await createClient();
@@ -60,7 +63,7 @@ export default async function ChannelPage({
               See the channel on YouTube
             </LinkButton>
             <LinkButton href={backHref} variant="quiet">
-              Back to the search
+              {backText}
             </LinkButton>
           </div>
         </Card>
@@ -71,7 +74,7 @@ export default async function ChannelPage({
   const { channel } = answer;
   const videos = channelVideos(answer.videos);
   const listHref = (value: string) => {
-    const query = new URLSearchParams({ ...(value === "videos" ? {} : { show: value }), ...(typed ? { q: typed } : {}) }).toString();
+    const query = new URLSearchParams({ ...(value === "videos" ? {} : { show: value }), ...(typed ? { q: typed } : {}), ...(from ? { b: from } : {}) }).toString();
     return `/c/${channel.id}${query ? `?${query}` : ""}`;
   };
   const { data: source } = await supabase.from("sources").select("id").eq("kind", "youtube_channel").eq("external_id", channelId).maybeSingle();
@@ -110,6 +113,7 @@ export default async function ChannelPage({
           <form action={followChannel}>
             <input type="hidden" name="channel_id" value={channel.id} />
             <input type="hidden" name="q" value={typed} />
+            <input type="hidden" name="b" value={from ?? ""} />
             <SubmitButton pendingLabel="Following">Follow this channel</SubmitButton>
           </form>
         )}
@@ -179,7 +183,7 @@ export default async function ChannelPage({
               isShort: v.isShort,
               reason: "following",
               opened: false,
-              href: `/y/${v.id}?c=${channel.id}${typed ? `&q=${encodeURIComponent(typed)}` : ""}`,
+              href: `/y/${v.id}?c=${channel.id}${list === "videos" ? "" : `&show=${list}`}${typed ? `&q=${encodeURIComponent(typed)}` : ""}`,
             }}
           />
         ))}
@@ -190,7 +194,7 @@ export default async function ChannelPage({
           See the full profile on YouTube
         </LinkButton>
         <LinkButton href={backHref} variant="quiet" full>
-          Back to the search
+          {backText}
         </LinkButton>
       </nav>
       <p className="mt-8 text-center text-xs text-muted">Channel details and videos from YouTube.</p>

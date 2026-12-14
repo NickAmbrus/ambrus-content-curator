@@ -88,7 +88,7 @@ Deno.test("a channel's long videos, Shorts and live streams each have a list of 
 });
 
 Deno.test("listVideos marks videos as YouTube sorted them and filters the list of all uploads", () => {
-  const r = (id: string, isShort: boolean) => ({ id, title: id, channel: "Ch", publishedAt: "2026-12-01T00:00:00Z", duration: 100, isShort, description: null, chapters: null });
+  const r = (id: string, isShort: boolean) => ({ id, title: id, channel: "Ch", publishedAt: "2026-12-01T00:00:00Z", duration: 100, isShort, description: null, chapters: null, channelId: null });
   const mixed = [r("a", true), r("b", false), r("c", true)];
   // From YouTube's own Shorts list: all are Shorts, whatever the length says.
   assertEquals(listVideos(mixed, "shorts", false).map((v) => [v.id, v.isShort]), [["a", true], ["b", true], ["c", true]]);
@@ -96,4 +96,12 @@ Deno.test("listVideos marks videos as YouTube sorted them and filters the list o
   // From the list of all uploads: only the fitting ones.
   assertEquals(listVideos(mixed, "videos", true).map((v) => v.id), ["b"]);
   assertEquals(listVideos(mixed, "shorts", true).map((v) => v.id), ["a", "c"]);
+});
+
+Deno.test("shapeResults carries the channel id of every video, from a search and from an uploads list", () => {
+  const CH2 = "UCQ4FNww3XoNgqIlkBqEAVCg";
+  const fromSearch = shapeResults({ items: [{ id: { videoId: "aaaaaaaaaaa" }, snippet: { title: "T", channelTitle: "Ch", channelId: CH2, liveBroadcastContent: "none" } }, hit("bbbbbbbbbbb")] }, null);
+  assertEquals(fromSearch.map((r) => r.channelId), [CH2, null]);
+  const uploads = uploadsAsSearch({ items: [{ snippet: { title: "U", videoOwnerChannelId: CH2 }, contentDetails: { videoId: "ccccccccccc" } }] });
+  assertEquals(shapeResults(uploads, null)[0].channelId, CH2);
 });

@@ -1,4 +1,5 @@
 import type { Chapter } from "./types";
+import { isChannelId } from "./search";
 
 /**
  * Playlists inside the app. Two come ready made, the rest are named by the reader.
@@ -40,6 +41,8 @@ export interface PlaylistVideo {
   duration: number | null;
   description: string | null;
   chapters: Chapter[] | null;
+  /** The channel's id on YouTube, when the page that saves the video knows it. */
+  channelId?: string | null;
 }
 
 /** Checks a video that arrives from the browser. Null when it is not a video. */
@@ -61,7 +64,7 @@ export function cleanPlaylistVideo(raw: unknown): PlaylistVideo | null {
         })
         .slice(0, 100)
     : [];
-  return { id: r.id, title, channel: String(r.channel ?? "").trim().slice(0, 200), publishedAt: published, duration, description, chapters: chapters.length ? chapters : null };
+  return { id: r.id, title, channel: String(r.channel ?? "").trim().slice(0, 200), publishedAt: published, duration, description, chapters: chapters.length ? chapters : null, channelId: isChannelId(r.channelId) ? r.channelId : null };
 }
 
 /** "1 video", "12 videos". */
@@ -98,6 +101,7 @@ export interface YoutubeListVideo {
   publishedAt: string | null;
   addedAt: string | null;
   description: string | null;
+  channelId: string | null;
 }
 
 const isoOrNull = (v: unknown) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null);
@@ -117,7 +121,7 @@ export function youtubeListVideos(items: unknown): YoutubeListVideo[] {
     const title = String(snippet.title ?? "").trim().slice(0, 300);
     if (!isVideoId(id) || !publishedAt || !title || out.some((v) => v.id === id)) continue;
     const description = typeof snippet.description === "string" && snippet.description.trim() ? snippet.description.slice(0, 6000) : null;
-    out.push({ id, title, channel: String(snippet.videoOwnerChannelTitle ?? "").trim().slice(0, 200), publishedAt, addedAt: isoOrNull(snippet.publishedAt), description });
+    out.push({ id, title, channel: String(snippet.videoOwnerChannelTitle ?? "").trim().slice(0, 200), publishedAt, addedAt: isoOrNull(snippet.publishedAt), description, channelId: isChannelId(snippet.videoOwnerChannelId) ? snippet.videoOwnerChannelId : null });
   }
   return out;
 }

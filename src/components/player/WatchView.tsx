@@ -1,6 +1,8 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { watchUrl } from "@/adapters/youtube";
 import { LinkButton } from "@/components/ui";
+import { LinkSpinner } from "@/components/ui/pending";
 import type { Chapter } from "@/core/types";
 import { formatDuration, timeAgo } from "@/lib/format";
 import { Player } from "./Player";
@@ -32,6 +34,7 @@ export function WatchView({
   videoId,
   title,
   sourceTitle,
+  channelHref,
   publishedAt,
   durationSeconds,
   backHref,
@@ -45,6 +48,8 @@ export function WatchView({
   videoId: string;
   title: string;
   sourceTitle: string;
+  /** The channel's page inside the app. With it the channel name under the video is a link. */
+  channelHref?: string;
   publishedAt?: string;
   durationSeconds?: number | null;
   backHref: string;
@@ -57,7 +62,8 @@ export function WatchView({
   /** Shown right under the title line. Used for "Add to playlist". */
   extra?: ReactNode;
 }) {
-  const meta = [sourceTitle, publishedAt ? timeAgo(publishedAt, now) : null, formatDuration(durationSeconds)]
+  const linked = Boolean(channelHref && sourceTitle);
+  const meta = [linked ? null : sourceTitle, publishedAt ? timeAgo(publishedAt, now) : null, formatDuration(durationSeconds)]
     .filter(Boolean)
     .join(" · ");
   return (
@@ -65,7 +71,17 @@ export function WatchView({
       {notice}
       <Player videoId={videoId} title={title} backHref={backHref} backLabel={backLabel} chapters={chapters}>
         <h1 className="mt-5 text-xl font-semibold leading-snug">{title}</h1>
-        <p className="mt-1 text-sm text-muted">{meta}</p>
+        {linked ? (
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+            <Link href={channelHref as string} className="inline-flex min-h-11 items-center gap-2 font-medium text-text underline" aria-label={`${sourceTitle}: open the channel`}>
+              {sourceTitle}
+              <LinkSpinner className="size-4" />
+            </Link>
+            {meta ? <span>· {meta}</span> : null}
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-muted">{meta}</p>
+        )}
         {extra}
         {description && description.trim() ? (
           <details className="mt-3 rounded-xl border border-line bg-surface">

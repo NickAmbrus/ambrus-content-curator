@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { FeedCardItem } from "@/adapters/types";
 import type { PageInfo } from "@/core/paging";
 import { Card, LinkButton } from "@/components/ui";
+import { channelPageHref } from "@/core/search";
 import { ScrollFeed } from "./ScrollFeed";
 import { VideoCard } from "./VideoCard";
 
@@ -73,6 +74,7 @@ export function FeedView({
             videoId: i.externalId,
             title: i.title,
             sourceTitle: i.sourceTitle,
+            channelHref: channelPageHref(i.channelId, hrefForPage(page.page)),
             upright: i.isShort,
             href: i.href,
           }))}

@@ -40,6 +40,7 @@ export async function setInPlaylist(playlistId: string, rawVideo: unknown, on: b
         video_id: video.id,
         title: video.title,
         channel_title: video.channel,
+        channel_id: video.channelId ?? null,
         published_at: video.publishedAt,
         duration_seconds: video.duration,
         description: video.description,

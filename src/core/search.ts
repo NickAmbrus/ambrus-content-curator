@@ -10,6 +10,8 @@ export interface SearchResult {
   isShort: boolean;
   description: string | null;
   chapters: Chapter[] | null;
+  /** The channel's id on YouTube. Answers stored before 14 Dec 2026 do not carry it. */
+  channelId?: string | null;
 }
 
 /** A channel in a search answer. */
@@ -40,6 +42,24 @@ export const CHANNEL_VIDEOS = 12;
 
 export function isChannelId(value: unknown): value is string {
   return typeof value === "string" && /^UC[\w-]{22}$/.test(value);
+}
+
+/** A page inside the app that a channel page may lead back to: a digest, a video or a playlist. Null for anything else. */
+export function backPath(value: unknown): string | null {
+  return typeof value === "string" && value.length <= 300 && /^\/(f|v|y|playlists)\/[\w\-/?=&%.+]*$/.test(value) ? value : null;
+}
+
+/** What the Back button of a channel page says for the page it returns to. */
+export function backLabel(path: string): string {
+  if (/^\/f\/[^/?]+(\?|$)/.test(path)) return "Back to your digest";
+  if (/^\/playlists\/[^/?]+(\?|$)/.test(path)) return "Back to the playlist";
+  return "Back to the video";
+}
+
+/** The channel's page inside the app. `from` is the page its Back button returns to. Undefined without a channel id. */
+export function channelPageHref(channelId: unknown, from?: string): string | undefined {
+  if (!isChannelId(channelId)) return undefined;
+  return `/c/${channelId}${from ? `?b=${encodeURIComponent(from)}` : ""}`;
 }
 
 /** The parts of a channel page. Long videos open with the page. Shorts and live streams load when chosen. */

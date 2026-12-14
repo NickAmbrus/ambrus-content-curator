@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeQuery, searchPage, youtubeSearchUrl, type SearchResult } from "@/core/search";
+import { backLabel, backPath, channelPageHref, normalizeQuery, searchPage, youtubeSearchUrl, type SearchResult } from "@/core/search";
 
 const video = (n: number, isShort = false): SearchResult => ({
   id: `v${String(n).padStart(10, "0")}`,
@@ -10,6 +10,32 @@ const video = (n: number, isShort = false): SearchResult => ({
   isShort,
   description: null,
   chapters: null,
+});
+
+describe("the way from a video to its channel", () => {
+  const id = "UCQ4FNww3XoNgqIlkBqEAVCg";
+  it("leads to the channel's page in the app and names the page to return to", () => {
+    expect(channelPageHref(id, "/f/abc/3")).toBe(`/c/${id}?b=%2Ff%2Fabc%2F3`);
+    expect(channelPageHref(id)).toBe(`/c/${id}`);
+  });
+  it("gives no link without a channel id", () => {
+    expect(channelPageHref(null, "/f/abc/3")).toBeUndefined();
+    expect(channelPageHref("not-a-channel")).toBeUndefined();
+  });
+  it("only returns to a digest, a video or a playlist of the app", () => {
+    expect(backPath("/f/abc/3")).toBe("/f/abc/3");
+    expect(backPath("/y/abcdefghijk?q=a%20b&p=2")).toBe("/y/abcdefghijk?q=a%20b&p=2");
+    expect(backPath("https://example.com/f/x")).toBeNull();
+    expect(backPath("//example.com")).toBeNull();
+    expect(backPath("/settings")).toBeNull();
+    expect(backPath(undefined)).toBeNull();
+  });
+  it("names the Back button after the page it returns to", () => {
+    expect(backLabel("/f/abc?p=2")).toBe("Back to your digest");
+    expect(backLabel("/f/abc/3")).toBe("Back to the video");
+    expect(backLabel("/playlists/abc")).toBe("Back to the playlist");
+    expect(backLabel("/playlists/abc/abcdefghijk")).toBe("Back to the video");
+  });
 });
 
 describe("search", () => {

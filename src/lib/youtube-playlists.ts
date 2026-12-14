@@ -126,6 +126,7 @@ export async function importYoutubePlaylists(admin: Db, userId: string, token: s
             video_id: v.id,
             title: v.title,
             channel_title: v.channel,
+            channel_id: v.channelId,
             published_at: v.publishedAt,
             duration_seconds: v.duration,
             description: v.description,

@@ -22,14 +22,15 @@ describe("playlists", () => {
       id: "dQw4w9WgXcQ",
       title: " A title ",
       channel: "Someone",
+      channelId: "UCQ4FNww3XoNgqIlkBqEAVCg",
       publishedAt: "2026-12-01T10:00:00Z",
       duration: 61.9,
       description: "",
       chapters: [{ t: 0, title: "Start" }, { t: -5, title: "No" }, { t: 30 }],
       extra: "dropped",
     });
-    expect(v).toEqual({ id: "dQw4w9WgXcQ", title: "A title", channel: "Someone", publishedAt: "2026-12-01T10:00:00.000Z", duration: 61, description: null, chapters: [{ t: 0, title: "Start" }] });
-    expect(cleanPlaylistVideo({ id: "dQw4w9WgXcQ", title: "T", publishedAt: "never", duration: -1 })).toMatchObject({ publishedAt: null, duration: null, chapters: null });
+    expect(v).toEqual({ id: "dQw4w9WgXcQ", title: "A title", channel: "Someone", publishedAt: "2026-12-01T10:00:00.000Z", duration: 61, description: null, chapters: [{ t: 0, title: "Start" }], channelId: "UCQ4FNww3XoNgqIlkBqEAVCg" });
+    expect(cleanPlaylistVideo({ id: "dQw4w9WgXcQ", title: "T", publishedAt: "never", duration: -1 })).toMatchObject({ publishedAt: null, duration: null, chapters: null, channelId: null });
   });
 
   it("counts videos in plain words and puts the two ready-made lists first", () => {
@@ -46,12 +47,12 @@ describe("playlists", () => {
 
   it("reads YouTube's playlist answer and leaves private and deleted videos out", () => {
     const videos = youtubeListVideos([
-      { snippet: { title: "A talk", videoOwnerChannelTitle: "Someone", publishedAt: "2026-11-02T08:00:00Z", description: "About it" }, contentDetails: { videoId: "dQw4w9WgXcQ", videoPublishedAt: "2026-10-01T10:00:00Z" } },
+      { snippet: { title: "A talk", videoOwnerChannelTitle: "Someone", videoOwnerChannelId: "UCQ4FNww3XoNgqIlkBqEAVCg", publishedAt: "2026-11-02T08:00:00Z", description: "About it" }, contentDetails: { videoId: "dQw4w9WgXcQ", videoPublishedAt: "2026-10-01T10:00:00Z" } },
       { snippet: { title: "Private video" }, contentDetails: { videoId: "aaaaaaaaaaa" } },
       { snippet: { title: "Twice" }, contentDetails: { videoId: "dQw4w9WgXcQ", videoPublishedAt: "2026-10-01T10:00:00Z" } },
       { snippet: { title: "No id" }, contentDetails: { videoPublishedAt: "2026-10-01T10:00:00Z" } },
     ]);
-    expect(videos).toEqual([{ id: "dQw4w9WgXcQ", title: "A talk", channel: "Someone", publishedAt: "2026-10-01T10:00:00.000Z", addedAt: "2026-11-02T08:00:00.000Z", description: "About it" }]);
+    expect(videos).toEqual([{ id: "dQw4w9WgXcQ", title: "A talk", channel: "Someone", publishedAt: "2026-10-01T10:00:00.000Z", addedAt: "2026-11-02T08:00:00.000Z", description: "About it", channelId: "UCQ4FNww3XoNgqIlkBqEAVCg" }]);
     expect(youtubeListVideos(null)).toEqual([]);
   });
 

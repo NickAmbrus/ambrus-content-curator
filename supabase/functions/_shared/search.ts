@@ -23,6 +23,8 @@ export interface SearchResult {
   isShort: boolean;
   description: string | null;
   chapters: Chapter[] | null;
+  /** The channel's id on YouTube. The app links the channel name to the channel's page with it. */
+  channelId: string | null;
 }
 
 /** The form a search is stored and compared in. Empty when there is nothing to search for. */
@@ -71,6 +73,7 @@ export function shapeResults(searchBody: Json, videosBody: Json | null): SearchR
       isShort: facts?.is_short ?? false,
       description: facts?.description ?? null,
       chapters: facts?.chapters ?? null,
+      channelId: isChannelId(snippet.channelId) ? snippet.channelId : null,
     });
   }
   return out;
@@ -152,6 +155,7 @@ export function uploadsAsSearch(playlistBody: Json): Json {
       snippet: {
         title: it?.snippet?.title,
         channelTitle: it?.snippet?.videoOwnerChannelTitle ?? it?.snippet?.channelTitle,
+        channelId: it?.snippet?.videoOwnerChannelId ?? it?.snippet?.channelId,
         publishedAt: it?.contentDetails?.videoPublishedAt ?? it?.snippet?.publishedAt,
         liveBroadcastContent: "none",
       },

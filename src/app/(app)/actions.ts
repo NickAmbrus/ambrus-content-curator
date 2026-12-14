@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { normalizeSubreddit, parseSubredditList } from "@/adapters/reddit-links";
 import { isCustomMode, isFeedMode, parseCustomGoal, readCustomGoals, FEED_MODES } from "@/core/modes";
+import { backPath } from "@/core/search";
 import { firstDue, isValidTimeZone, localDateString, localParts, nextDue, parseLocalTime } from "@/core/schedule";
 import { createDigest } from "@/lib/digest";
 import { runFunctionJob } from "@/lib/jobs";
@@ -589,6 +590,8 @@ export async function followChannel(formData: FormData) {
   if (result?.ok) await channelsAdded();
   const params = new URLSearchParams();
   if (q) params.set("q", q);
+  const from = backPath(formData.get("b"));
+  if (from) params.set("b", from);
   params.set(result?.ok ? "ok" : "err", result?.ok ? "followed" : result?.stop ? "follow_limit" : "follow");
   redirect(`/c/${id}?${params.toString()}`);
 }

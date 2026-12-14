@@ -27,9 +27,9 @@ export async function getFeed(db: Db, feedId: string): Promise<FeedRow | null> {
 }
 
 const ITEM_SELECT =
-  "position, page, reason, opened_at, items(external_id, title, published_at, duration_seconds, is_short, rss_short, chapters, sources(title))";
+  "position, page, reason, opened_at, items(external_id, title, published_at, duration_seconds, is_short, rss_short, chapters, sources(title, external_id))";
 const ITEM_SELECT_FULL =
-  "position, page, reason, opened_at, items(external_id, title, description, published_at, duration_seconds, is_short, rss_short, chapters, sources(title))";
+  "position, page, reason, opened_at, items(external_id, title, description, published_at, duration_seconds, is_short, rss_short, chapters, sources(title, external_id))";
 
 function readChapters(raw: unknown): Chapter[] | null {
   if (!Array.isArray(raw)) return null;
@@ -42,7 +42,7 @@ function toCard(feedId: string, row: {
   page: number;
   reason: string;
   opened_at: string | null;
-  items: { external_id: string; title: string; description?: string | null; published_at: string; duration_seconds: number | null; is_short: boolean | null; rss_short: boolean; chapters?: unknown; sources: { title: string } | null } | null;
+  items: { external_id: string; title: string; description?: string | null; published_at: string; duration_seconds: number | null; is_short: boolean | null; rss_short: boolean; chapters?: unknown; sources: { title: string; external_id: string } | null } | null;
 }): FeedCardItem | null {
   if (!row.items) return null;
   return {
@@ -52,6 +52,7 @@ function toCard(feedId: string, row: {
     externalId: row.items.external_id,
     title: row.items.title,
     sourceTitle: row.items.sources?.title ?? "",
+    channelId: row.items.sources?.external_id ?? null,
     publishedAt: row.items.published_at,
     durationSeconds: row.items.duration_seconds,
     isShort: treatAsShort({ isShort: row.items.is_short, rssShort: row.items.rss_short }),

@@ -10,6 +10,8 @@ export interface FeedCardItem {
   externalId: string;
   title: string;
   sourceTitle: string;
+  /** The channel's id on YouTube, when known. The channel name then leads to its page in the app. */
+  channelId?: string | null;
   publishedAt: string;
   durationSeconds: number | null;
   isShort: boolean;
