@@ -190,3 +190,7 @@ Set `NEXT_PUBLIC_DONATE_URL` to an https address and a quiet "Support this proje
 ## Optional: import subscriptions through Google
 
 A button that reads a person's YouTube subscriptions once and follows those channels. It needs your own Google sign-in keys and stays hidden without them. Setup: [GOOGLE-IMPORT.md](GOOGLE-IMPORT.md).
+
+## Renaming texts without code
+
+Set `OWNER_USER_ID` to your own account id (Supabase dashboard, Authentication, Users). When you are signed in, an "Edit texts" button shows at the bottom right of every page. Press it, click any text, type the new wording and save. The rename is stored in the `app_config` row `text_overrides` and applied in the browser for every visitor. "Renamed texts" in the same bar lists every rename and takes each back. Limits: a text that contains a changing number or name is matched by its exact wording, and emails, notifications and browser tab titles keep their original text.
