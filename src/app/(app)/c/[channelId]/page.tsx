@@ -4,7 +4,7 @@ import { followChannel } from "@/app/(app)/actions";
 import { VideoCard } from "@/components/feed/VideoCard";
 import { Card, LinkButton, Notice, PageShell } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/pending";
-import { channelVideos, isChannelId, subscribersLabel, youtubeChannelUrl } from "@/core/search";
+import { channelLinks, channelVideos, isChannelId, linkParts, subscribersLabel, youtubeChannelUrl } from "@/core/search";
 import { channelView } from "@/lib/search";
 import { createClient, requireOnboarded } from "@/lib/supabase/server";
 
@@ -71,6 +71,7 @@ export default async function ChannelPage({
     ? await supabase.from("follows").select("source_id").eq("user_id", profile.user_id).eq("source_id", source.id).maybeSingle()
     : { data: null };
   const subscribers = subscribersLabel(channel.subscribers);
+  const links = channelLinks(channel);
 
   return (
     <PageShell>
@@ -106,12 +107,34 @@ export default async function ChannelPage({
         )}
       </div>
 
-      {channel.description ? (
-        <details className="mt-5 rounded-xl border border-line bg-surface">
-          <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">About</summary>
-          <p className="whitespace-pre-line break-words border-t border-line px-4 py-3 text-sm text-muted">{channel.description}</p>
-        </details>
-      ) : null}
+      <details open className="mt-5 rounded-xl border border-line bg-surface">
+        <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">About</summary>
+        {channel.description ? (
+          <p className="whitespace-pre-line break-words border-t border-line px-4 py-3 text-sm text-muted">
+            {linkParts(channel.description).map((part, i) =>
+              part.href ? (
+                <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow" className="text-text underline">
+                  {part.text}
+                </a>
+              ) : (
+                part.text
+              ),
+            )}
+          </p>
+        ) : null}
+        <div className="border-t border-line px-4 py-3">
+          <p className="text-sm font-medium">Links</p>
+          <ul className="mt-1 flex flex-col">
+            {links.map((link) => (
+              <li key={link.href}>
+                <a href={link.href} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-11 items-center break-all text-sm underline">
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </details>
 
       <p className="mb-3 mt-6 text-sm text-muted">{videos.length > 0 ? `The ${videos.length} newest videos` : "No videos to show."}</p>
       <ol className="flex flex-col gap-3">

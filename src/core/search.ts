@@ -60,6 +60,54 @@ export function youtubeChannelUrl(id: string): string {
   return `https://www.youtube.com/channel/${id}`;
 }
 
+/** A piece of the about text: plain words, or a web address that can be opened. */
+export interface TextPart {
+  text: string;
+  href?: string;
+}
+
+/** A web address read from text. Null for anything other than http and https. */
+function webAddress(raw: string): string | null {
+  try {
+    const url = new URL(/^www\./i.test(raw) ? `https://${raw}` : raw);
+    return (url.protocol === "http:" || url.protocol === "https:") && url.hostname.includes(".") ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The about text cut into words and web addresses, in the order they were written. */
+export function linkParts(text: string): TextPart[] {
+  const parts: TextPart[] = [];
+  let last = 0;
+  for (const match of text.matchAll(/(?:https?:\/\/|www\.)[^\s<>"']+/gi)) {
+    const shown = match[0].replace(/[.,;:!?)\]}»]+$/, "");
+    const href = webAddress(shown);
+    if (!href) continue;
+    const start = match.index ?? 0;
+    if (start > last) parts.push({ text: text.slice(last, start) });
+    parts.push({ text: shown, href });
+    last = start + shown.length;
+  }
+  if (last < text.length) parts.push({ text: text.slice(last) });
+  return parts;
+}
+
+/** Links shown under the about text: the channel on YouTube first, then every address the channel wrote. */
+export const CHANNEL_LINKS = 8;
+export function channelLinks(channel: { id: string; handle: string | null; description: string }): { label: string; href: string }[] {
+  const handle = channel.handle && /^@[\w.-]{3,30}$/.test(channel.handle) ? channel.handle : null;
+  const links = [{ label: handle ? `youtube.com/${handle}` : "The channel on YouTube", href: handle ? `https://www.youtube.com/${handle}` : youtubeChannelUrl(channel.id) }];
+  for (const part of linkParts(channel.description)) {
+    if (!part.href || links.some((l) => l.href === part.href)) continue;
+    const url = new URL(part.href);
+    const label = `${url.hostname.replace(/^www\./, "")}${url.pathname.replace(/\/$/, "")}`;
+    links.push({ label: label.length > 48 ? `${label.slice(0, 47)}…` : label, href: part.href });
+    if (links.length >= CHANNEL_LINKS) break;
+  }
+  return links;
+}
+
 /** A search shows this many videos, then hands over to YouTube. */
 export const SEARCH_TOTAL = 12;
 export const SEARCH_PAGE_SIZE = 6;

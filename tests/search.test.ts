@@ -48,7 +48,7 @@ describe("search", () => {
   });
 });
 
-import { channelVideos, isChannelId, subscribersLabel, youtubeChannelUrl } from "@/core/search";
+import { channelLinks, channelVideos, isChannelId, linkParts, subscribersLabel, youtubeChannelUrl } from "@/core/search";
 
 describe("channel page", () => {
   it("shows the 12 newest videos and leaves Shorts out for people who hide them", () => {
@@ -72,5 +72,24 @@ describe("channel page", () => {
     expect(isChannelId(id)).toBe(true);
     expect(isChannelId("UCshort")).toBe(false);
     expect(youtubeChannelUrl(id)).toBe(`https://www.youtube.com/channel/${id}`);
+  });
+
+  it("turns web addresses in the about text into links and leaves the rest as words", () => {
+    expect(linkParts("Self improvement")).toEqual([{ text: "Self improvement" }]);
+    expect(linkParts("Join: https://example.com/a?b=1. Also www.site.org/x) and javascript:alert(1)")).toEqual([
+      { text: "Join: " },
+      { text: "https://example.com/a?b=1", href: "https://example.com/a?b=1" },
+      { text: ". Also " },
+      { text: "www.site.org/x", href: "https://www.site.org/x" },
+      { text: ") and javascript:alert(1)" },
+    ]);
+  });
+
+  it("lists the channel on YouTube first, then each address once", () => {
+    const id = `UC${"b".repeat(22)}`;
+    expect(channelLinks({ id, handle: "@hamza97", description: "Self improvement" })).toEqual([{ label: "youtube.com/@hamza97", href: "https://www.youtube.com/@hamza97" }]);
+    const links = channelLinks({ id, handle: null, description: "https://www.example.com/shop/ and https://www.example.com/shop/ and http://insta.example/me" });
+    expect(links.map((l) => l.label)).toEqual(["The channel on YouTube", "example.com/shop", "insta.example/me"]);
+    expect(links[0].href).toBe(youtubeChannelUrl(id));
   });
 });
