@@ -28,6 +28,11 @@ export const TUNING = {
   mixChannels: true,
   /** Inside a group, videos that were in an earlier digest and not opened come after the ones never shown. */
   shownLast: true,
+  /**
+   * In these groups the channels whose videos the reader opened most in the last `days` days come first.
+   * A channel with no opens follows, newest first. An empty list switches this off.
+   */
+  opensRank: { days: 60, groups: ["recent", "earlier"] as readonly string[] },
   /** A digest without a limit of the reader's own stops at this many videos from followed channels. */
   fillTarget: 100,
   /** A digest never holds more followed videos than this, whatever the settings say. */
@@ -44,6 +49,10 @@ export function periodMs(periodDays: number): number {
 /** How long group 2 reaches back. Never shorter than group 1. */
 export function recentMs(periodDays: number): number {
   return Math.max(periodMs(periodDays), Math.min(TUNING.recentPeriods * Math.max(1, periodDays), TUNING.recentMaxDays) * DAY);
+}
+/** How far back the reader's opens count for the order. */
+export function opensSince(now: Date): Date {
+  return new Date(now.getTime() - TUNING.opensRank.days * DAY);
 }
 export function earlierMs(): number {
   return TUNING.earlierMaxDays * DAY;

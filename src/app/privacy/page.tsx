@@ -31,6 +31,7 @@ export default function PrivacyPage() {
             <li>Your email address, to sign you in and, if you leave it switched on, to tell you a digest is ready.</li>
             <li>The channels you follow, the topics you picked and your settings (digest times, timezone, limits).</li>
             <li>Your digests: which videos each one contained and which of them you opened.</li>
+            <li>Which videos you opened, for 90 days. It puts the channels you open most first among the older videos of a digest. It is used for nothing else and stays in the app.</li>
             <li>Your playlists inside the app: their names and the videos you saved in them. They are separate from your playlists on YouTube, which the app neither reads nor changes.</li>
             <li>
               How long a digest or a video was open: the seconds per day, and when each sitting began and how long it lasted. This
@@ -99,6 +100,7 @@ export default function PrivacyPage() {
           <ul>
             <li>Digests and the delivery log: 30 days.</li>
             <li>Daily time totals and sittings: 90 days.</li>
+            <li>The record of opened videos: 90 days.</li>
             <li>Your account and settings: until you delete the account.</li>
           </ul>
 

@@ -52,6 +52,28 @@ export type Database = {
         }
         Relationships: []
       }
+      opens: {
+        Row: {
+          item_id: string
+          opened_at: string
+          source_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          item_id: string
+          opened_at?: string
+          source_id: string
+          user_id: string
+        }
+        Update: {
+          item_id?: string
+          opened_at?: string
+          source_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       deliveries: {
         Row: {
           created_at: string
@@ -920,6 +942,13 @@ export type Database = {
           source_id: string
           source_topics: string[] | null
           title: string
+        }[]
+      }
+      channel_opens: {
+        Args: { p_since: string; p_user: string }
+        Returns: {
+          opens: number
+          source_id: string
         }[]
       }
       my_channels: {

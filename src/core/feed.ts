@@ -92,6 +92,7 @@ function takeTurns(sorted: Candidate[]): Candidate[] {
  * The order of the videos from followed channels. Three groups by upload time, one after the other:
  * this digest period, the days before, and earlier. Inside a group the videos never shown come first,
  * then newest first, each channel gets a fixed share and the channels take turns.
+ * In the days before and earlier, the channels the reader opened most lately lead the turns.
  * What a channel has beyond its share follows at the very end. All numbers are in tuning.ts.
  */
 export function orderFollowed(followed: readonly Candidate[], o: OrderOptions): { c: Candidate; group: FeedGroup }[] {
@@ -101,7 +102,9 @@ export function orderFollowed(followed: readonly Candidate[], o: OrderOptions): 
   const totalCap = Math.max(caps[0], o.totalCap ?? TUNING.perChannel.total);
   const first = o.comesFirst ?? (() => false);
   const shown = (c: Candidate) => (TUNING.shownLast && c.seen === "shown" ? 1 : 0);
-  const inGroup = (a: Candidate, b: Candidate) => shown(a) - shown(b) || Number(first(b)) - Number(first(a)) || newestFirst(a, b);
+  const opens = (c: Candidate) => c.channelOpens ?? 0;
+  const inGroup = (byOpens: boolean) => (a: Candidate, b: Candidate) =>
+    shown(a) - shown(b) || Number(first(b)) - Number(first(a)) || (byOpens ? opens(b) - opens(a) : 0) || newestFirst(a, b);
 
   const groups: Candidate[][] = [[], [], []];
   for (const c of followed) {
@@ -115,7 +118,7 @@ export function orderFollowed(followed: readonly Candidate[], o: OrderOptions): 
   groups.forEach((list, g) => {
     const inThisGroup = new Map<string, number>();
     const picked: Candidate[] = [];
-    for (const c of list.sort(inGroup)) {
+    for (const c of list.sort(inGroup(TUNING.opensRank.groups.includes(names[g])))) {
       const here = inThisGroup.get(c.sourceId) ?? 0;
       const all = perChannel.get(c.sourceId) ?? 0;
       if (here >= caps[g] || all >= totalCap) {
@@ -138,9 +141,9 @@ export function orderFollowed(followed: readonly Candidate[], o: OrderOptions): 
 }
 
 /**
- * Build one digest. There is no ranking by popularity or predicted interest:
- * followed channels come in the order of `orderFollowed` (newest uploads first,
- * channels taking turns), and suggestions are taken in turn from each source of
+ * Build one digest. There is no ranking by popularity: followed channels come
+ * in the order of `orderFollowed` (newest uploads first, channels taking turns,
+ * older videos led by the channels the reader opens most), and suggestions are taken in turn from each source of
  * suggestions. A feed goal (see modes.ts) narrows what goes in by length, kind
  * of video and kind of channel, and may put some videos first.
  *

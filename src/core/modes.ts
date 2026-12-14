@@ -1,8 +1,8 @@
 /**
  * Feed goals. A goal is a fixed rule the reader picks and can read in full.
- * Nothing here predicts interest or measures popularity: a goal only decides
+ * Nothing here measures popularity: a goal only decides
  * which lengths, kinds of video and kinds of channel go in, and which come first.
- * The order inside a digest (newest uploads first, channels taking turns) is set in tuning.ts.
+ * The order inside a digest (newest uploads first, channels taking turns, the reader's own opens) is set in tuning.ts.
  *
  * Five goals are built in. Two more ("custom1", "custom2") are written by the
  * reader: a name, a length range, words to look for in titles and words to
@@ -52,7 +52,7 @@ export interface ModeRule {
 export const MODE_RULES: Record<BuiltInMode, ModeRule> = {
   all: {
     label: "Everything new",
-    description: "New videos from all your channels. Uploads since your last digest come first, then the days before.",
+    description: "New videos from all your channels. Uploads since your last digest come first. The days before follow, starting with the channels you open most.",
     shorts: "setting",
     suggestions: "as-set",
   },

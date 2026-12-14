@@ -2,7 +2,7 @@ import { buildFeed, type FeedOptions } from "@/core/feed";
 import { budgetState, type BudgetState } from "@/core/budget";
 import { resolveRule } from "@/core/modes";
 import { localDateString } from "@/core/schedule";
-import { channelKind, periodDaysFrom, recentMs } from "@/core/tuning";
+import { channelKind, opensSince, periodDaysFrom, recentMs } from "@/core/tuning";
 import type { Candidate, FeedEntry, Reason } from "@/core/types";
 import type { Database } from "./supabase/database.types";
 import type { Db, Profile } from "./supabase/server";
@@ -42,6 +42,11 @@ export async function gatherDigest(admin: Db, profile: Profile, now: Date): Prom
     if ((data ?? []).length < 1000) break;
   }
 
+  // Opened videos per channel. Without them the order is newest first everywhere.
+  const { data: openRows, error: openError } = await admin.rpc("channel_opens", { p_user: userId, p_since: opensSince(now).toISOString() });
+  if (openError) console.error(`channel_opens failed: ${openError.message}`);
+  const opens = new Map((openRows ?? []).map((r) => [r.source_id, r.opens]));
+
   const candidates: Candidate[] = rows.map((r) => ({
     id: r.id,
     sourceId: r.source_id,
@@ -56,6 +61,7 @@ export async function gatherDigest(admin: Db, profile: Profile, now: Date): Prom
     reason: r.reason as Reason,
     seen: r.seen as Candidate["seen"],
     channelKind: channelKind({ chosen: r.follow_kind, topics: r.source_topics, mainCategory: r.main_category }),
+    channelOpens: opens.get(r.source_id) ?? 0,
   }));
   return {
     candidates,

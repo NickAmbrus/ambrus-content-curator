@@ -86,7 +86,7 @@ async function main() {
   console.log(`Goal: ${options.rule?.label}. ${options.rule?.description}`);
   console.log(`Days between digests: ${options.periodDays}. Videos that could go in: ${candidates.length}. In the digest: ${feed.length} (${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ")}).`);
   console.log("");
-  console.log(["#", "pg", cut("group", 9), cut("age", 6), cut("len", 5), cut("kind", 9), cut("channel", 24), "title"].join("  "));
+  console.log(["#", "pg", cut("group", 9), cut("age", 6), cut("len", 5), cut("kind", 9), cut("opens", 5), cut("channel", 24), "title"].join("  "));
   feed.slice(0, top).forEach((e, i) => {
     const c = byId.get(e.id);
     if (!c) return;
@@ -94,10 +94,10 @@ async function main() {
     const age = hours < 48 ? `${Math.round(hours)}h` : `${Math.round(hours / 24)}d`;
     const len = c.durationSeconds == null ? "?" : `${Math.round(c.durationSeconds / 60)}m`;
     console.log(
-      [String(i + 1).padStart(2), String(e.page).padStart(2), cut(e.group ?? e.reason, 9), cut(age + (c.seen === "shown" ? "*" : ""), 6), cut(len, 5), cut(c.channelKind ?? "", 9), cut(titles.get(c.sourceId) ?? "", 24), cut(c.title ?? "", 60)].join("  "),
+      [String(i + 1).padStart(2), String(e.page).padStart(2), cut(e.group ?? e.reason, 9), cut(age + (c.seen === "shown" ? "*" : ""), 6), cut(len, 5), cut(c.channelKind ?? "", 9), cut(String(c.channelOpens ?? 0), 5), cut(titles.get(c.sourceId) ?? "", 24), cut(c.title ?? "", 60)].join("  "),
     );
   });
-  console.log("\n* was in an earlier digest and not opened");
+  console.log("\n* was in an earlier digest and not opened. opens: videos of that channel the reader opened lately.");
 }
 
 main().catch((e) => {

@@ -101,6 +101,32 @@ describe("buildFeed", () => {
     expect(out.map((e) => e.group)).toEqual(["period", "recent"]);
   });
 
+  it("starts the days before with the channels the reader opens most", () => {
+    const newest = video({ sourceId: "never", hoursAgo: 30 });
+    const some = video({ sourceId: "some", hoursAgo: 40, channelOpens: 1 });
+    const mostA = video({ sourceId: "most", hoursAgo: 50, channelOpens: 5 });
+    const mostB = video({ sourceId: "most", hoursAgo: 60, channelOpens: 5 });
+    const out = explainFeed([newest, some, mostB, mostA], { ...base, now });
+    expect(out.every((e) => e.group === "recent")).toBe(true);
+    // The channels still take turns: the second video of the favourite comes after the first of every channel.
+    expect(out.map((e) => e.id)).toEqual([mostA.id, some.id, newest.id, mostB.id]);
+  });
+
+  it("keeps uploads of this period newest first, whatever the reader opens", () => {
+    const fresh = video({ sourceId: "never", hoursAgo: 2 });
+    const liked = video({ sourceId: "most", hoursAgo: 6, channelOpens: 9 });
+    const out = explainFeed([liked, fresh], { ...base, now });
+    expect(out.map((e) => e.id)).toEqual([fresh.id, liked.id]);
+    expect(out.map((e) => e.group)).toEqual(["period", "period"]);
+  });
+
+  it("puts a video that was shown and not opened after the new ones, even from a favourite channel", () => {
+    const shownLiked = video({ sourceId: "most", hoursAgo: 35, channelOpens: 9, seen: "shown" });
+    const fresh = video({ sourceId: "never", hoursAgo: 45, seen: "earlier" });
+    const out = buildFeed([shownLiked, fresh], { ...base, now });
+    expect(out.map((e) => e.id)).toEqual([fresh.id, shownLiked.id]);
+  });
+
   it("lets the channels take turns inside a group", () => {
     const a1 = video({ sourceId: "a", hoursAgo: 1 });
     const a2 = video({ sourceId: "a", hoursAgo: 2 });

@@ -2,16 +2,10 @@
 
 Things only Nick can do. Each entry says exactly what to click. The build never waits on these.
 
-## Open: one decision after the ordering change (14 Dec 2026)
+## Settled on 14 Dec 2026: the ordering decision and the function deploy
 
-The two server functions (`channel-view`, `enrich-videos`) were published on 14 Dec 2026 after your approval. Checked live: Alex Hormozi opens with 12 long videos, "Shorts" shows 12 Shorts, "Live streams" shows past streams.
-
-**What "the best videos of the last 3 days" means.** Today the days before are ordered newest first, with channels taking turns. Two ways to rank them:
-
-- **By your own opens:** channels whose videos you open most come first. Uses only what you do in this app.
-- **By views:** videos that get far more views than is usual for their channel come first. This needs view counts from YouTube (cheap) and it ends the promise "no ranking by popularity" on the home page and in the README.
-
-Tell me "rank by my opens", "rank by views", or "leave it newest first".
+- The two server functions (`channel-view`, `enrich-videos`) were published after your approval. Checked live: Alex Hormozi opens with 12 long videos, "Shorts" shows 12 Shorts, "Live streams" shows past streams.
+- You chose "rank by my opens". In the days before the current period and in the earlier videos, the channels you opened most in the last 60 days come first. Uploads of the current period stay newest first. The numbers are under `opensRank` in `src/core/tuning.ts`.
 
 ## Open: two decisions for you (13 Dec 2026)
 

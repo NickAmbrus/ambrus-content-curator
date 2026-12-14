@@ -24,6 +24,8 @@ export interface Candidate {
   title?: string | null;
   /** What the channel is for. Goals that name kinds leave other followed channels out. Unknown counts as "both". */
   channelKind?: "learn" | "entertain" | "both";
+  /** Videos of this channel the reader opened lately. Decides the order of the channels in the days before the current period. */
+  channelOpens?: number;
   reason: Reason;
 }
 
