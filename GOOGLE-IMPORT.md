@@ -49,7 +49,7 @@ Still to do, and only the owner can do it:
    1. Press `Cmd + Shift + 5`, choose "Record Entire Screen", press Record.
    2. In the browser open `curator.nickambrus.com/settings`. Keep the address bar in view the whole time.
    3. Stop for a second at Channels, then press "Import my YouTube subscriptions".
-   4. On Google's page, open the language menu at the bottom left and pick English.
+   4. The first Google screen opens ("Choose an account", in Hungarian "Fiók kiválasztása"). At its bottom left is a small menu that says "magyar". Click it and pick English. The next Google screens then stay in English.
    5. Click once into the address bar so the full address shows, wait two seconds, then click back on the page. Google checks the client id in that address.
    6. Pick your account.
    7. On "Google hasn't verified this app", wait two seconds, then press the link "Go to nickambrus.com (unsafe)".
