@@ -13,6 +13,17 @@ Nothing is broken and nothing waits on these. Both are ideas from your feedback 
    - Tell me "build the prompt box" once the key is saved, or "skip it".
 2. **One-click import of YouTube subscriptions.** Pasting the subscriptions page works today and takes about 20 seconds. A real "Connect YouTube" button needs Google to approve the app for reading subscriptions: a demo video, a written justification, and usually 4 to 6 weeks of review. Until approval Google shows a red warning screen and allows 100 people at most. Tell me "start the Google approval" if you want it, and I prepare everything Google asks for.
 
+## Open: one decision about playlists (14 Dec 2026)
+
+Playlists work today inside the app ("Add to playlist" under the player, the Playlists tab). They are separate from your playlists on YouTube. What YouTube allows, checked in Google's documentation on 14 Dec 2026:
+
+- **Showing your YouTube playlists in the app:** allowed with the read permission the app already asks for. It still changes what the app does with that permission, so the text sent to Google for review would need an update.
+- **Adding to your YouTube playlists and liking on YouTube:** needs a write permission. That is a new request to Google with a new demo video, while the current review is still running.
+- **Watch later on YouTube:** closed to every outside app. Google's documentation says watch later lists are not accessible through its interface.
+- **The link list on a channel's profile (website, Twitter and so on):** no field for it in Google's interface. The app shows the addresses a creator writes into the about text.
+
+Tell me "connect playlists to YouTube" if you want the first two built once Google has answered the current review, or leave it as it is.
+
 ## Known from the start (not urgent)
 
 1. **Google sign-in.** Left out of this version. See decision 2 above for subscription import.
