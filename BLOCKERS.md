@@ -17,12 +17,12 @@ Nothing is broken and nothing waits on these. Both are ideas from your feedback 
 
 Playlists work today inside the app ("Add to playlist" under the player, the Playlists tab). They are separate from your playlists on YouTube. What YouTube allows, checked in Google's documentation on 14 Dec 2026:
 
-- **Showing your YouTube playlists in the app:** allowed with the read permission the app already asks for. It still changes what the app does with that permission, so the text sent to Google for review would need an update.
+- **Showing your YouTube playlists in the app:** built on 14 Dec 2026 as "Import my YouTube playlists" on the Playlists page, with the read permission the app already asks for. Only your account sees the button for now. Opening it to everyone means three things together: the row `youtube_playlists_enabled` set to true in `app_config`, the privacy page naming playlists next to subscriptions, and the same sentence added to the text for Google. Best done after Google has answered the current review. A reminder is in your calendar on 28 Dec 2026.
 - **Adding to your YouTube playlists and liking on YouTube:** needs a write permission. That is a new request to Google with a new demo video, while the current review is still running.
 - **Watch later on YouTube:** closed to every outside app. Google's documentation says watch later lists are not accessible through its interface.
 - **The link list on a channel's profile (website, Twitter and so on):** no field for it in Google's interface. The app shows the addresses a creator writes into the about text.
 
-Tell me "connect playlists to YouTube" if you want the first two built once Google has answered the current review, or leave it as it is.
+Tell me "open the playlist import to everyone" or "ask Google for the write permission" when you want either.
 
 ## Known from the start (not urgent)
 
