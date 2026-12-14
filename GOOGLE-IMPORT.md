@@ -45,7 +45,9 @@ Done on 14 Dec 2026:
 
 - The demo video is recorded, uploaded unlisted (https://youtu.be/J057BqphcY8) and its link is saved in Data access. Steps 1 to 3 below are done and kept for a later re-record.
 
-Still to do, and only the owner can do it (step 4 is the open one):
+- Sent for review on 14 Dec 2026 with the app logo added. Questionnaire answers: No to personal use only, internal use only, testing use only and WordPress Gmail plug-in. Both acknowledgements ticked with the owner's go-ahead. Status in the Verification centre: "Your app's data access is under review".
+
+All four steps below are done. They are kept for a later re-submission:
 
 1. **Record the demo video** (1 to 2 minutes, screen recording, no sound needed). Click by click:
    1. Press `Cmd + Shift + 5`, choose "Record Entire Screen", press Record.
