@@ -2,19 +2,10 @@
 
 Things only Nick can do. Each entry says exactly what to click. The build never waits on these.
 
-## Open: one approval for the channel link in YouTube search (14 Dec 2026)
-
-The channel name under a video leads to the channel's page in the app. For a video opened from a YouTube search, the app learns the channel's id only after the server function `search-youtube` is published again. Approve the deploy when Claude asks, or run this in the project folder:
-
-```
-npx supabase@3.6.0 functions deploy --remote=wdulosozyejarlcyzydo --use-api --yes
-```
-
-Until then the channel name under such a video is plain text. Everywhere else the link works.
-
 ## Settled on 14 Dec 2026: the ordering decision and the function deploy
 
 - The two server functions (`channel-view`, `enrich-videos`) were published after your approval. Checked live: Alex Hormozi opens with 12 long videos, "Shorts" shows 12 Shorts, "Live streams" shows past streams.
+- The functions were published a second time for the channel link under videos from a YouTube search. Checked live: a video found by the search "deep work routine" shows its channel as a link to the channel's page.
 - You chose "rank by my opens". In the days before the current period and in the earlier videos, the channels you opened most in the last 60 days come first. Uploads of the current period stay newest first. The numbers are under `opensRank` in `src/core/tuning.ts`.
 
 ## Open: two decisions for you (13 Dec 2026)
