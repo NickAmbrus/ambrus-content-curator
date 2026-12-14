@@ -94,13 +94,13 @@ export async function renamePlaylist(formData: FormData) {
   redirect(`/playlists/${id}?ok=renamed`);
 }
 
-/** Deletes a playlist the reader made, with the videos saved in it. */
+/** Deletes a playlist the reader made, or the app's copy of a YouTube playlist. Nothing on YouTube changes. */
 export async function deletePlaylist(formData: FormData) {
   const user = await requireUser();
   const id = String(formData.get("id") ?? "");
   if (!isPlaylistId(id)) redirect("/playlists");
   const supabase = await createClient();
-  const { error } = await supabase.from("playlists").delete().eq("user_id", user.id).eq("id", id).eq("kind", "custom");
+  const { error } = await supabase.from("playlists").delete().eq("user_id", user.id).eq("id", id).in("kind", ["custom", "youtube"]);
   if (error) redirect(`/playlists/${id}?err=save`);
   revalidatePath("/playlists", "layout");
   redirect("/playlists?ok=deleted");

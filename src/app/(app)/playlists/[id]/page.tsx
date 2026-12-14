@@ -31,6 +31,7 @@ export default async function PlaylistPage({
   const supabase = await createClient();
   const { data: list } = await supabase.from("playlists").select("id, name, kind").eq("user_id", profile.user_id).eq("id", id).maybeSingle();
   if (!list) notFound();
+  const copy = list.kind === "youtube";
   const { data: rows } = await supabase
     .from("playlist_items")
     .select("video_id, title, channel_title, published_at, duration_seconds, added_at")
@@ -44,7 +45,7 @@ export default async function PlaylistPage({
 
   return (
     <PageShell>
-      <PageTitle sub={`${videosLabel(videos.length)}, newest addition first.`}>{list.name}</PageTitle>
+      <PageTitle sub={copy ? `${videosLabel(videos.length)}. A copy of your YouTube playlist, newest addition first.` : `${videosLabel(videos.length)}, newest addition first.`}>{list.name}</PageTitle>
       {flash ? (
         <div className="mb-5" role="status">
           <Notice>{flash}</Notice>
@@ -71,18 +72,33 @@ export default async function PlaylistPage({
                 href: `/playlists/${list.id}/${v.video_id}`,
               }}
               after={
-                <form action={removeFromPlaylist} className="flex justify-end">
-                  <input type="hidden" name="id" value={list.id} />
-                  <input type="hidden" name="video_id" value={v.video_id} />
-                  <RowSubmit>Remove from this playlist</RowSubmit>
-                </form>
+                copy ? undefined : (
+                  <form action={removeFromPlaylist} className="flex justify-end">
+                    <input type="hidden" name="id" value={list.id} />
+                    <input type="hidden" name="video_id" value={v.video_id} />
+                    <RowSubmit>Remove from this playlist</RowSubmit>
+                  </form>
+                )
               }
             />
           ))}
         </ol>
       ) : (
-        <p className="rounded-xl border border-line bg-surface px-4 py-4 text-muted">No videos yet. Open a video and press &quot;Add to playlist&quot; under the player.</p>
+        <p className="rounded-xl border border-line bg-surface px-4 py-4 text-muted">
+          {copy ? "YouTube showed no videos in this playlist." : "No videos yet. Open a video and press \"Add to playlist\" under the player."}
+        </p>
       )}
+
+      {copy ? (
+        <details className="mt-6 rounded-xl border border-line">
+          <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">Remove this copy from the app</summary>
+          <form action={deletePlaylist} className="border-t border-line p-4">
+            <input type="hidden" name="id" value={list.id} />
+            <p className="mb-2 text-sm text-muted">This removes the copy from this app. The playlist on YouTube stays as it is, and the next import brings the copy back.</p>
+            <RowSubmit pendingLabel="Removing">Remove this copy</RowSubmit>
+          </form>
+        </details>
+      ) : null}
 
       {list.kind === "custom" ? (
         <details className="mt-6 rounded-xl border border-line">

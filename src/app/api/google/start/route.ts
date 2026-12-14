@@ -11,6 +11,8 @@ export async function GET(request: NextRequest) {
   const res = NextResponse.redirect(consentUrl(state));
   const cookie = { httpOnly: true, secure: APP_URL.startsWith("https://"), sameSite: "lax" as const, path: "/api/google", maxAge: 600 };
   res.cookies.set(STATE_COOKIE, state, cookie);
-  res.cookies.set(BACK_COOKIE, request.nextUrl.searchParams.get("back") === "onboarding" ? "onboarding" : "settings", cookie);
+  const back = request.nextUrl.searchParams.get("back");
+  // "playlists" starts the copy of the person's YouTube playlists. The other two start the subscription import.
+  res.cookies.set(BACK_COOKIE, back === "onboarding" || back === "playlists" ? back : "settings", cookie);
   return res;
 }

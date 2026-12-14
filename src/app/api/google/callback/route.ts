@@ -1,7 +1,10 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { APP_URL } from "@/lib/env";
 import { BACK_COOKIE, backPath, exchangeCode, googleConfigured, revokeToken, sameState, STATE_COOKIE, withResult } from "@/lib/google";
-import { createClient } from "@/lib/supabase/server";
+import { allow } from "@/lib/rate-limit";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { importYoutubePlaylists, youtubePlaylistsOn } from "@/lib/youtube-playlists";
 
 interface ImportAnswer {
   ok?: boolean;
@@ -38,6 +41,24 @@ export async function GET(request: NextRequest) {
 
   const googleToken = await exchangeCode(code);
   if (!googleToken) return done({ err: "google_denied" });
+
+  // Started from the Playlists page: copy the person's YouTube playlists, then hand the permission back.
+  if (request.cookies.get(BACK_COOKIE)?.value === "playlists") {
+    try {
+      const { data: who } = await supabase.auth.getUser();
+      const admin = createAdminClient();
+      if (!who.user || !(await youtubePlaylistsOn(admin, who.user.id))) return done({ err: "google_off" });
+      if (!(await allow(admin, `youtube-playlists:${who.user.id}`, 86_400, 5))) return done({ err: "google_limit" });
+      const result = await importYoutubePlaylists(admin, who.user.id, googleToken);
+      revalidatePath("/playlists", "layout");
+      if (!result.ok) return done({ err: result.reason === "quota" ? "google_quota" : "google_failed" });
+      return done({ ok: "yt_imported", lists: result.lists, videos: result.videos, more: result.more, partial: result.partial ? 1 : 0 });
+    } catch {
+      return done({ err: "google_failed" });
+    } finally {
+      await revokeToken(googleToken);
+    }
+  }
 
   let answer: ImportAnswer | null = null;
   try {

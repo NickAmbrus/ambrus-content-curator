@@ -45,6 +45,7 @@ export function consentUrl(state: string, clientId = process.env.GOOGLE_CLIENT_I
 
 /** Where the person is sent after the import: only the two pages that have the button. */
 export function backPath(back: string | undefined | null): string {
+  if (back === "playlists") return "/playlists";
   return back === "onboarding" ? "/onboarding?step=1" : "/settings";
 }
 export function withResult(path: string, params: Record<string, string | number>): string {

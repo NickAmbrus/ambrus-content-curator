@@ -11,5 +11,5 @@ export async function PlaylistButton({ userId, video }: { userId: string; video:
     supabase.from("playlist_items").select("playlist_id").eq("user_id", userId).eq("video_id", video.id),
   ]);
   const has = new Set((held ?? []).map((h) => h.playlist_id));
-  return <AddToPlaylist key={video.id} video={video} lists={lists.map((l) => ({ id: l.id, name: l.name, has: has.has(l.id) }))} />;
+  return <AddToPlaylist key={video.id} video={video} lists={lists.filter((l) => l.kind !== "youtube").map((l) => ({ id: l.id, name: l.name, has: has.has(l.id) }))} />;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanPlaylistName, cleanPlaylistVideo, isPlaylistId, isVideoId, sortPlaylists, videosLabel } from "@/core/playlists";
+import { cleanPlaylistName, cleanPlaylistVideo, isoDurationSeconds, isPlaylistId, isVideoId, sortPlaylists, videosLabel, youtubeImportMessage, youtubeListVideos } from "@/core/playlists";
 
 describe("playlists", () => {
   it("tidies a typed name and refuses an empty one", () => {
@@ -42,5 +42,32 @@ describe("playlists", () => {
       { kind: "later", name: "Watch later" },
     ]);
     expect(sorted.map((l) => l.name)).toEqual(["Watch later", "Liked videos", "Crypto", "music"]);
+  });
+
+  it("reads YouTube's playlist answer and leaves private and deleted videos out", () => {
+    const videos = youtubeListVideos([
+      { snippet: { title: "A talk", videoOwnerChannelTitle: "Someone", publishedAt: "2026-11-02T08:00:00Z", description: "About it" }, contentDetails: { videoId: "dQw4w9WgXcQ", videoPublishedAt: "2026-10-01T10:00:00Z" } },
+      { snippet: { title: "Private video" }, contentDetails: { videoId: "aaaaaaaaaaa" } },
+      { snippet: { title: "Twice" }, contentDetails: { videoId: "dQw4w9WgXcQ", videoPublishedAt: "2026-10-01T10:00:00Z" } },
+      { snippet: { title: "No id" }, contentDetails: { videoPublishedAt: "2026-10-01T10:00:00Z" } },
+    ]);
+    expect(videos).toEqual([{ id: "dQw4w9WgXcQ", title: "A talk", channel: "Someone", publishedAt: "2026-10-01T10:00:00.000Z", addedAt: "2026-11-02T08:00:00.000Z", description: "About it" }]);
+    expect(youtubeListVideos(null)).toEqual([]);
+  });
+
+  it("reads YouTube's video lengths", () => {
+    expect(isoDurationSeconds("PT1H2M3S")).toBe(3723);
+    expect(isoDurationSeconds("PT57S")).toBe(57);
+    expect(isoDurationSeconds("P1DT1S")).toBe(86_401);
+    expect(isoDurationSeconds("P0D")).toBeNull();
+    expect(isoDurationSeconds("soon")).toBeNull();
+  });
+
+  it("says what an import did", () => {
+    expect(youtubeImportMessage({ ok: "yt_imported", lists: "3", videos: "41" })).toBe("Copied from YouTube: 3 playlists with 41 videos.");
+    expect(youtubeImportMessage({ ok: "yt_imported", lists: "0" })).toBe("YouTube shows no playlists for this Google account.");
+    expect(youtubeImportMessage({ ok: "yt_imported", lists: "25", videos: "900", more: "4" })).toContain("4 more were left out");
+    expect(youtubeImportMessage({ err: "google_denied" })).toContain("Nothing was changed");
+    expect(youtubeImportMessage({})).toBeUndefined();
   });
 });
