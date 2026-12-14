@@ -15,6 +15,8 @@ export const metadata: Metadata = {
   applicationName: "Ambrus Content Curator",
   appleWebApp: { capable: true, title: "Curator", statusBarStyle: "default" },
   robots: { index: true, follow: true },
+  // Proves to Google that the site belongs to its owner (Search Console, "HTML tag" method).
+  ...(process.env.GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } } : {}),
 };
 
 export const viewport: Viewport = {

@@ -34,16 +34,27 @@ While the status is Testing, Google shows a screen saying the app is not verifie
 
 ## Part 2: Google's review (only for the public)
 
-Needed when anyone should be able to use the button. Reading YouTube data is a "sensitive" permission, so Google reviews the app. Their published estimate is a few weeks.
+Needed so that Google's "unverified app" warning goes away and more than 100 people can use the button. Reading YouTube data is a "sensitive" permission, so Google reviews the app. Their published estimate is a few weeks.
 
-1. Verify the domain: https://search.google.com/search-console, add the property `nickambrus.com`, and follow the DNS step it shows.
-2. In **Audience** press Publish app.
-3. In **Data access** or the **Verification Center**, press Prepare for verification and fill in:
-   - **Justification for youtube.readonly** (paste):
+Done on 14 Dec 2026:
 
-     > Ambrus Content Curator sends each user a scheduled digest of new videos from the YouTube channels they choose. The youtube.readonly scope is used for one feature, "Import my YouTube subscriptions": when the user presses that button, the app calls subscriptions.list (mine=true) once to read the channels the user is subscribed to, and adds those channels to the user's list in the app so the user does not have to type them. The app requests online access only, stores no access or refresh token, reads no other data, never writes to the user's YouTube account, and revokes the token immediately after the list is read. A narrower scope does not exist for reading a user's own subscriptions.
-   - **Demo video**: a screen recording, unlisted on YouTube, that shows: the app's address bar with `curator.nickambrus.com`, pressing "Import my YouTube subscriptions", the whole Google consent screen including the app name and the requested permission, and the app afterwards with the imported channels in the list. Claude can write the exact click script for the recording when you get here.
-4. Send it. Google answers by email to the developer contact. Forward anything they ask and Claude drafts the reply.
+- The app is published ("In production") in Audience.
+- `https://curator.nickambrus.com` is verified in Search Console for the project's Google account, through the "HTML tag" method. The tag comes from the `GOOGLE_SITE_VERIFICATION` setting. Removing that setting loses the verification.
+- Branding passed Google's automatic check and is published.
+- The explanation of the YouTube permission is saved in Data access.
+
+Still to do, and only the owner can do it:
+
+1. **Record the demo video** (1 to 2 minutes, screen recording, no sound needed). Google wants to see, in this order:
+   1. The app in the browser with `curator.nickambrus.com` in the address bar. Open Settings, Channels.
+   2. A press on "Import my YouTube subscriptions".
+   3. Google's screens in English (language menu at the bottom left of Google's page): the account choice, the "Google hasn't verified this app" screen, and the permission screen that names "View your YouTube account". The address bar must be readable on these screens, because Google checks the client id in it.
+   4. The press on Allow, then the app's Settings page with the line that says how many channels were added, and the channel list below it.
+2. Upload the recording to YouTube as **Unlisted** and copy its link.
+3. Google Auth Platform, **Data access**, bottom of the page: paste the link into "YouTube link", Save.
+4. **Verification centre**, "Prepare for verification", Confirm. Google answers by email to the developer contact. Forward anything they ask and Claude drafts the reply.
+
+Google's own note on that page: while the review runs, every person who allows the unverified app counts toward the 100-person limit, and that count never resets.
 
 ## Switching it off again
 
