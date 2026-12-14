@@ -48,14 +48,17 @@ describe("search", () => {
   });
 });
 
-import { channelLinks, channelVideos, isChannelId, linkParts, subscribersLabel, youtubeChannelUrl } from "@/core/search";
+import { channelLinks, channelList, channelVideos, isChannelId, linkParts, subscribersLabel, youtubeChannelUrl } from "@/core/search";
 
 describe("channel page", () => {
-  it("shows the 12 newest videos and leaves Shorts out for people who hide them", () => {
+  it("shows the 12 newest of a list and opens with the long videos", () => {
     const videos = Array.from({ length: 30 }, (_, i) => video(i, i < 3));
-    expect(channelVideos(videos, false)).toHaveLength(12);
-    expect(channelVideos(videos, false)[0].title).toBe("Video 0");
-    expect(channelVideos(videos, true)[0].title).toBe("Video 3");
+    expect(channelVideos(videos)).toHaveLength(12);
+    expect(channelVideos(videos)[0].title).toBe("Video 0");
+    expect(channelList("shorts")).toBe("shorts");
+    expect(channelList("live")).toBe("live");
+    expect(channelList("anything")).toBe("videos");
+    expect(channelList(undefined)).toBe("videos");
   });
 
   it("writes subscriber numbers in plain words", () => {

@@ -1,4 +1,4 @@
-import type { ChannelView, SearchChannel, SearchResult } from "@/core/search";
+import type { ChannelList, ChannelView, SearchChannel, SearchResult } from "@/core/search";
 import type { Db } from "./supabase/server";
 
 export type YoutubeSearch =
@@ -34,8 +34,11 @@ export async function youtubeSearch(supabase: Db, q: string): Promise<YoutubeSea
 
 export type ChannelAnswer = ({ ok: true } & ChannelView) | { ok: false; reason: "limit" | "signin" | "notfound" | "failed" };
 
-/** Ask the server function for a channel page. It answers from its store when the channel was opened in the last day. */
-export async function channelView(supabase: Db, channelId: string): Promise<ChannelAnswer> {
+/**
+ * Ask the server function for a channel page with its newest long videos, or with its Shorts or live streams
+ * when `list` names them. It answers from its store when the same part was opened in the last day.
+ */
+export async function channelView(supabase: Db, channelId: string, list: ChannelList = "videos"): Promise<ChannelAnswer> {
   const { data: session } = await supabase.auth.getSession();
   const token = session.session?.access_token;
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -44,7 +47,7 @@ export async function channelView(supabase: Db, channelId: string): Promise<Chan
     const res = await fetch(`${base}/functions/v1/channel-view`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ channel_id: channelId }),
+      body: JSON.stringify(list === "videos" ? { channel_id: channelId } : { channel_id: channelId, list }),
       signal: AbortSignal.timeout(25_000),
       cache: "no-store",
     });

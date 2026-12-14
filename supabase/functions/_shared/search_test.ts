@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { channelAbout, normalizeQuery, searchIds, shapeChannels, shapeResults, uploadsAsSearch } from "./search.ts";
+import { channelAbout, channelListId, isChannelList, listVideos, normalizeQuery, searchIds, shapeChannels, shapeResults, uploadsAsSearch } from "./search.ts";
 
 const hit = (id: string, title = "T", live = "none") => ({ id: { videoId: id }, snippet: { title, channelTitle: "Ch", publishedAt: "2026-12-01T00:00:00Z", liveBroadcastContent: live } });
 const video = (id: string, over: Record<string, unknown> = {}) => ({
@@ -78,4 +78,22 @@ Deno.test("uploadsAsSearch lets a channel's uploads go through shapeResults", ()
   assertEquals(plain.map((r) => [r.id, r.title, r.channel]), [["aaaaaaaaaaa", "From list", "Owner"]]);
   const full = shapeResults(uploadsAsSearch(uploads), { items: [video("aaaaaaaaaaa")] });
   assertEquals(full[0].duration, 725);
+});
+
+Deno.test("a channel's long videos, Shorts and live streams each have a list of their own", () => {
+  assertEquals(channelListId("UCpdXAY54zKH1NgXsUXiy6Zw", "videos"), "UULFpdXAY54zKH1NgXsUXiy6Zw");
+  assertEquals(channelListId("UCpdXAY54zKH1NgXsUXiy6Zw", "shorts"), "UUSHpdXAY54zKH1NgXsUXiy6Zw");
+  assertEquals(channelListId("UCpdXAY54zKH1NgXsUXiy6Zw", "live"), "UULVpdXAY54zKH1NgXsUXiy6Zw");
+  assertEquals([isChannelList("shorts"), isChannelList("live"), isChannelList("videos"), isChannelList("all"), isChannelList(null)], [true, true, true, false, false]);
+});
+
+Deno.test("listVideos marks videos as YouTube sorted them and filters the list of all uploads", () => {
+  const r = (id: string, isShort: boolean) => ({ id, title: id, channel: "Ch", publishedAt: "2026-12-01T00:00:00Z", duration: 100, isShort, description: null, chapters: null });
+  const mixed = [r("a", true), r("b", false), r("c", true)];
+  // From YouTube's own Shorts list: all are Shorts, whatever the length says.
+  assertEquals(listVideos(mixed, "shorts", false).map((v) => [v.id, v.isShort]), [["a", true], ["b", true], ["c", true]]);
+  assertEquals(listVideos(mixed, "videos", false).map((v) => v.isShort), [false, false, false]);
+  // From the list of all uploads: only the fitting ones.
+  assertEquals(listVideos(mixed, "videos", true).map((v) => v.id), ["b"]);
+  assertEquals(listVideos(mixed, "shorts", true).map((v) => v.id), ["a", "c"]);
 });

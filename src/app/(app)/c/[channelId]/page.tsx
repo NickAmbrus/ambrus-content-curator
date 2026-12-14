@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { followChannel } from "@/app/(app)/actions";
 import { VideoCard } from "@/components/feed/VideoCard";
 import { Card, LinkButton, Notice, PageShell } from "@/components/ui";
-import { SubmitButton } from "@/components/ui/pending";
-import { channelLinks, channelVideos, isChannelId, linkParts, subscribersLabel, youtubeChannelUrl } from "@/core/search";
+import { LinkSpinner, SubmitButton } from "@/components/ui/pending";
+import { CHANNEL_LISTS, channelLinks, channelList, channelVideos, isChannelId, linkParts, subscribersLabel, youtubeChannelUrl } from "@/core/search";
 import { channelView } from "@/lib/search";
 import { createClient, requireOnboarded } from "@/lib/supabase/server";
 
@@ -17,9 +18,10 @@ const FLASH: Record<string, string> = {
 };
 
 /**
- * A channel inside the app: name, picture, about text and the newest videos.
- * The full profile stays on YouTube, one button away. A fresh page costs 3 units
- * of YouTube's daily allowance and is stored for a day.
+ * A channel inside the app: name, picture, about text and the 12 newest long videos.
+ * Shorts and live streams load only when chosen. The full profile stays on YouTube,
+ * one button away. A fresh page costs 3 units of YouTube's daily allowance, a fresh
+ * extra list 2. Both are stored for a day.
  */
 export default async function ChannelPage({
   params,
@@ -38,7 +40,9 @@ export default async function ChannelPage({
   const now = new Date();
   const flash = typeof sp.ok === "string" ? FLASH[sp.ok] : typeof sp.err === "string" ? FLASH[sp.err] : undefined;
 
-  const answer = await channelView(supabase, channelId);
+  const list = channelList(sp.show);
+  const part = CHANNEL_LISTS.find((l) => l.value === list) ?? CHANNEL_LISTS[0];
+  const answer = await channelView(supabase, channelId, list);
   if (!answer.ok) {
     return (
       <PageShell>
@@ -65,7 +69,11 @@ export default async function ChannelPage({
   }
 
   const { channel } = answer;
-  const videos = channelVideos(answer.videos, profile.hide_shorts);
+  const videos = channelVideos(answer.videos);
+  const listHref = (value: string) => {
+    const query = new URLSearchParams({ ...(value === "videos" ? {} : { show: value }), ...(typed ? { q: typed } : {}) }).toString();
+    return `/c/${channel.id}${query ? `?${query}` : ""}`;
+  };
   const { data: source } = await supabase.from("sources").select("id").eq("kind", "youtube_channel").eq("external_id", channelId).maybeSingle();
   const { data: follow } = source
     ? await supabase.from("follows").select("source_id").eq("user_id", profile.user_id).eq("source_id", source.id).maybeSingle()
@@ -138,7 +146,23 @@ export default async function ChannelPage({
         </details>
       ) : null}
 
-      <p className="mb-3 mt-6 text-sm text-muted">{videos.length > 0 ? `The ${videos.length} newest videos` : "No videos to show."}</p>
+      <nav className="mt-6 flex flex-wrap gap-2" aria-label="Kind of videos">
+        {CHANNEL_LISTS.map((l) => (
+          <Link
+            key={l.value}
+            href={listHref(l.value)}
+            scroll={false}
+            aria-current={l.value === list ? "page" : undefined}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium ${
+              l.value === list ? "border-accent bg-accent text-white" : "border-line bg-surface hover:bg-surface-2"
+            }`}
+          >
+            <LinkSpinner className="size-4" />
+            {l.label}
+          </Link>
+        ))}
+      </nav>
+      <p className="mb-3 mt-4 text-sm text-muted">{videos.length > 0 ? `The ${videos.length} newest ${part.some}` : part.none}</p>
       <ol className="flex flex-col gap-3">
         {videos.map((v, position) => (
           <VideoCard

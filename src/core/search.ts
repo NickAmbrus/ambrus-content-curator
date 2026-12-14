@@ -42,9 +42,22 @@ export function isChannelId(value: unknown): value is string {
   return typeof value === "string" && /^UC[\w-]{22}$/.test(value);
 }
 
-/** The newest videos of a channel page. Shorts are left out for people who hide them. */
-export function channelVideos(videos: SearchResult[], hideShorts: boolean): SearchResult[] {
-  return videos.filter((v) => !(hideShorts && v.isShort)).slice(0, CHANNEL_VIDEOS);
+/** The parts of a channel page. Long videos open with the page. Shorts and live streams load when chosen. */
+export const CHANNEL_LISTS = [
+  { value: "videos", label: "Videos", some: "videos", none: "This channel has no long videos to show." },
+  { value: "shorts", label: "Shorts", some: "Shorts", none: "This channel has no Shorts to show." },
+  { value: "live", label: "Live streams", some: "live streams", none: "This channel has no past live streams to show." },
+] as const;
+export type ChannelList = (typeof CHANNEL_LISTS)[number]["value"];
+
+/** The part the address asks for. Anything unknown is the long videos. */
+export function channelList(value: unknown): ChannelList {
+  return value === "shorts" || value === "live" ? value : "videos";
+}
+
+/** The newest videos of one part of a channel page. */
+export function channelVideos(videos: SearchResult[]): SearchResult[] {
+  return videos.slice(0, CHANNEL_VIDEOS);
 }
 
 /** "12.3K subscribers" in plain words. Null when the channel hides the number. */

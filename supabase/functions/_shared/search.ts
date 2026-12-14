@@ -159,3 +159,28 @@ export function uploadsAsSearch(playlistBody: Json): Json {
   }
   return { items };
 }
+
+/** The parts of a channel page. "videos" is what the page opens with. Shorts and live streams load when asked for. */
+export type ChannelList = "videos" | "shorts" | "live";
+
+export function isChannelList(value: unknown): value is ChannelList {
+  return value === "videos" || value === "shorts" || value === "live";
+}
+
+/**
+ * YouTube keeps a list of its own for each kind of upload of a channel: the id is the channel id
+ * with another start. "UULF" holds the long videos, "UUSH" the Shorts, "UULV" the live streams.
+ */
+export function channelListId(channelId: string, list: ChannelList): string {
+  return `${list === "videos" ? "UULF" : list === "shorts" ? "UUSH" : "UULV"}${channelId.slice(2)}`;
+}
+
+/**
+ * Videos of one part of a channel page. YouTube sorted them into that list itself, so every one is
+ * marked as it was sorted. From the list of all uploads (the fallback) only the fitting ones are kept.
+ */
+export function listVideos(results: SearchResult[], list: ChannelList, fromAllUploads: boolean): SearchResult[] {
+  const wantShort = list === "shorts";
+  const kept = fromAllUploads ? results.filter((r) => r.isShort === wantShort) : results;
+  return kept.map((r) => ({ ...r, isShort: wantShort }));
+}
