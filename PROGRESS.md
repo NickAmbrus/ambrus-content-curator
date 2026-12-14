@@ -150,6 +150,7 @@ Things to know about these:
 | 5 | Scheduling, push and email delivery | Done. Push needs a real phone to confirm |
 | 6 | Settings and onboarding | Done |
 | 7 | Landing page, terms, privacy, README | Done |
+| 8 | 14 Dec: channel page shows About open, with links (the channel on YouTube plus every address in the about text). YouTube's interface does not give out the profile link list, so those cannot be shown. | Done, live. Checked on the live page. |
 
 In progress: nothing. Next: your second round of feedback, and the phone test.
 
