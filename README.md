@@ -8,7 +8,7 @@ A scheduled, algorithm-free digest of the YouTube channels you choose. It arrive
 
 ## What it does
 
-- You pick channels, one by one or by pasting your whole YouTube subscriptions page. They appear newest first. There is no ranking by popularity.
+- You pick channels, one by one or by pasting your whole YouTube subscriptions page. Uploads since your last digest come first, then the days before, and the channels take turns. There is no ranking by popularity.
 - You pick what the feed is for: everything new, long lessons, entertainment, long talks to keep you company, or Shorts only. Each goal is a fixed rule that the app shows in full (`src/core/modes.ts`).
 - You pick up to three digest times a day. New videos wait until the next one.
 - A digest is a frozen list split into short pages. The last page says "You're done". There is no infinite scroll and nothing loads by itself.
@@ -21,6 +21,16 @@ A scheduled, algorithm-free digest of the YouTube channels you choose. It arrive
 - A digest can be rebuilt on request after you change channels or settings. The daily time limit is unaffected.
 - It installs to a phone's home screen and announces a digest by notification or email.
 - One button deletes your account and all your data.
+
+## Tuning the order of a digest
+
+Every number that decides which videos go in and in which order is in `src/core/tuning.ts`: how far back each group of videos reaches, how many videos one channel gets, and which of YouTube's topics make a channel a learning or an entertainment channel. The goals are in `src/core/modes.ts`.
+
+```
+npm run preview                       # the digest the current rules would build, nothing is stored
+npm run preview -- --goal entertain   # with another goal
+npm run preview -- --channels         # the kind of every followed channel
+```
 
 ## What it does not do
 

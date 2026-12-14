@@ -1,5 +1,6 @@
 "use server";
 
+import { isChannelKind } from "@/core/tuning";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -89,6 +90,20 @@ export async function removeChannel(formData: FormData) {
   const sourceId = String(formData.get("source_id") ?? "");
   if (sourceId) await supabase.from("follows").delete().eq("user_id", user.id).eq("source_id", sourceId);
   redirect(withFlash(backTo(formData, "/settings#channels"), "ok", "removed"));
+}
+
+/** Sets what a followed channel is for. An empty kind goes back to the automatic one. Answers whether it was saved. */
+export async function setChannelKind(sourceId: string, kind: string): Promise<boolean> {
+  const user = await requireUser();
+  if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !(kind === "" || isChannelKind(kind))) return false;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("follows")
+    .update({ kind: kind === "" ? null : kind })
+    .eq("user_id", user.id)
+    .eq("source_id", sourceId)
+    .select("source_id");
+  return !error && (data ?? []).length === 1;
 }
 
 // ---------------------------------------------------------------------------

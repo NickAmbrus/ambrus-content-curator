@@ -135,6 +135,8 @@ export interface ChannelFacts {
   handle: string | null;
   thumbnail_url: string | null;
   uploads_playlist_id: string | null;
+  /** YouTube's topic labels. Null when the answer did not include them. */
+  topics: string[] | null;
 }
 
 /** Turn one channels.list resource (snippet, contentDetails) into source columns. */
@@ -151,7 +153,31 @@ export function channelFacts(resource: Json): ChannelFacts | null {
     handle,
     thumbnail_url: thumbs.medium?.url ?? thumbs.default?.url ?? null,
     uploads_playlist_id: typeof uploads === "string" && uploads ? uploads : null,
+    topics: topicNames(resource?.topicDetails?.topicCategories),
   };
+}
+
+/**
+ * YouTube labels a channel with topics as Wikipedia addresses. This keeps the last part of each:
+ * ".../wiki/Hip_hop_music" becomes "Hip_hop_music". Null when the answer carried no topics at all,
+ * so a call that did not ask for them never wipes stored ones.
+ */
+export function topicNames(urls: unknown): string[] | null {
+  if (!Array.isArray(urls)) return null;
+  const out: string[] = [];
+  for (const u of urls) {
+    if (typeof u !== "string") continue;
+    let name = u.slice(u.lastIndexOf("/") + 1);
+    try {
+      name = decodeURIComponent(name);
+    } catch {
+      // Kept as it came.
+    }
+    name = name.trim().slice(0, 80);
+    if (name && !out.includes(name)) out.push(name);
+    if (out.length >= 12) break;
+  }
+  return out;
 }
 
 /** Channel ids featured in a channel's "multiplechannels" sections, in page order. */

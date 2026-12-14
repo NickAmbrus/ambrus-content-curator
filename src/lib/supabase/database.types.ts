@@ -259,17 +259,20 @@ export type Database = {
       follows: {
         Row: {
           created_at: string
+          kind: string | null
           source_id: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          kind?: string | null
           source_id: string
           user_id: string
         }
         Update: {
           created_at?: string
+          kind?: string | null
           source_id?: string
           user_id?: string
         }
@@ -744,6 +747,7 @@ export type Database = {
           similar_checked_at: string | null
           thumbnail_url: string | null
           title: string
+          topics: string[] | null
           uploads_playlist_id: string | null
         }
         ComputedFields: never
@@ -762,6 +766,7 @@ export type Database = {
           similar_checked_at?: string | null
           thumbnail_url?: string | null
           title: string
+          topics?: string[] | null
           uploads_playlist_id?: string | null
         }
         Update: {
@@ -779,6 +784,7 @@ export type Database = {
           similar_checked_at?: string | null
           thumbnail_url?: string | null
           title?: string
+          topics?: string[] | null
           uploads_playlist_id?: string | null
         }
         Relationships: []
@@ -906,11 +912,25 @@ export type Database = {
           is_live: boolean
           is_short: boolean
           published_at: string
+          follow_kind: string | null
+          main_category: number | null
           reason: string
           rss_short: boolean
           seen: string
           source_id: string
+          source_topics: string[] | null
           title: string
+        }[]
+      }
+      my_channels: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          handle: string | null
+          id: string
+          kind: string | null
+          main_category: number | null
+          title: string
+          topics: string[] | null
         }[]
       }
       hit_rate_limit: {

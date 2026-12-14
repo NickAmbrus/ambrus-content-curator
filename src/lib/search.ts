@@ -51,8 +51,12 @@ export async function channelView(supabase: Db, channelId: string, list: Channel
       signal: AbortSignal.timeout(25_000),
       cache: "no-store",
     });
-    const body = (await res.json().catch(() => null)) as ({ ok?: boolean; reason?: string } & Partial<ChannelView>) | null;
-    if (body?.ok && body.channel && Array.isArray(body.videos)) return { ok: true, channel: body.channel, videos: body.videos };
+    const body = (await res.json().catch(() => null)) as ({ ok?: boolean; reason?: string; list?: string } & Partial<ChannelView>) | null;
+    if (body?.ok && body.channel && Array.isArray(body.videos)) {
+      // An answer without `list` comes from the older server function: long videos and Shorts mixed. Only the fitting ones are kept.
+      const videos = body.list ? body.videos : list === "live" ? [] : body.videos.filter((v) => v.isShort === (list === "shorts"));
+      return { ok: true, channel: body.channel, videos };
+    }
     const reason = body?.reason === "limit" || body?.reason === "signin" || body?.reason === "notfound" ? body.reason : "failed";
     return { ok: false, reason };
   } catch {

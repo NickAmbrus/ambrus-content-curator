@@ -20,14 +20,56 @@ export interface ScrollItem {
  * of the screen plays and every other one is paused. The page still ends: after
  * the last video comes the button to the next page.
  *
- * Videos start silent, because browsers refuse to start a video with sound
- * unless the reader pressed something first. "Turn sound on" is that press.
+ * Sound is on from the start, and one button above the column switches it for every video.
+ * Some browsers (phones above all) refuse to start a video with sound before the reader has
+ * pressed something. There the videos start silent and the button says so. One press turns
+ * the sound on for the rest of the page. The choice is remembered on this device.
+ *
+ * A video the reader has scrolled past does not start again by itself when it comes back
+ * into view. Its own play button still works.
  */
+const SOUND_KEY = "curator.scroll.sound";
+
 export function ScrollFeed({ items, onStarted }: { items: ScrollItem[]; onStarted?: (position: number) => void }) {
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(true);
+  /** The browser refused to start a video with sound. */
+  const [refused, setRefused] = useState(false);
   const [active, setActive] = useState<number | null>(null);
   const [met, setMet] = useState<ReadonlySet<number>>(new Set());
+  /** Videos that had their turn in the middle of the screen and were left. They do not start by themselves again. */
+  const [passed, setPassed] = useState<ReadonlySet<number>>(new Set());
+  const lastActive = useRef<number | null>(null);
   const boxes = useRef(new Map<number, HTMLElement>());
+
+  useEffect(() => {
+    try {
+      // The stored choice is only known in the browser, after the first drawing.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (window.localStorage.getItem(SOUND_KEY) === "off") setSound(false);
+    } catch {
+      /* private mode: sound stays on */
+    }
+  }, []);
+
+  useEffect(() => {
+    // A video counts as passed once another one has taken the middle of the screen.
+    // A small move that leaves no video in the middle changes nothing.
+    if (active == null) return;
+    const before = lastActive.current;
+    lastActive.current = active;
+    if (before != null && before !== active) setPassed((set) => (set.has(before) ? set : new Set([...set, before])));
+  }, [active]);
+
+  const switchSound = () => {
+    const next = !sound;
+    setSound(next);
+    setRefused(false);
+    try {
+      window.localStorage.setItem(SOUND_KEY, next ? "on" : "off");
+    } catch {
+      /* not stored; the choice holds for this page */
+    }
+  };
 
   useEffect(() => {
     const ratios = new Map<number, number>();
@@ -56,7 +98,18 @@ export function ScrollFeed({ items, onStarted }: { items: ScrollItem[]; onStarte
   }, [items]);
 
   return (
-    <ol className="flex flex-col gap-10">
+    <>
+      <div className="sticky top-2 z-10 mb-4 flex justify-end">
+        <button
+          type="button"
+          onClick={switchSound}
+          aria-pressed={sound}
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-medium shadow-sm hover:bg-surface-2"
+        >
+          {sound ? "Sound is on. Turn sound off" : refused ? "Your browser started without sound. Turn sound on" : "Sound is off. Turn sound on"}
+        </button>
+      </div>
+      <ol className="flex flex-col gap-10">
       {items.map((item) => (
         <li key={item.position}>
           <div
@@ -66,30 +119,32 @@ export function ScrollFeed({ items, onStarted }: { items: ScrollItem[]; onStarte
               else boxes.current.delete(item.position);
             }}
           >
-            <ScrollVideo item={item} build={met.has(item.position)} active={active === item.position} sound={sound} onStarted={onStarted} />
+            <ScrollVideo
+              item={item}
+              build={met.has(item.position)}
+              active={active === item.position}
+              autoplay={!passed.has(item.position)}
+              sound={sound}
+              onRefused={() => {
+                setSound(false);
+                setRefused(true);
+              }}
+              onStarted={onStarted}
+            />
           </div>
           <div className="mt-3 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="font-medium leading-snug">{item.title}</p>
               <p className="mt-0.5 text-sm text-muted">{item.sourceTitle}</p>
             </div>
-            <div className="flex shrink-0 flex-col items-end gap-1">
-              <button
-                type="button"
-                onClick={() => setSound((s) => !s)}
-                aria-pressed={sound}
-                className="inline-flex min-h-11 items-center rounded-xl border border-line bg-surface px-3 text-sm font-medium hover:bg-surface-2"
-              >
-                {sound ? "Turn sound off" : "Turn sound on"}
-              </button>
-              <Link href={item.href} className="inline-flex min-h-9 items-center text-sm text-muted underline">
-                Open with controls
-              </Link>
-            </div>
+            <Link href={item.href} className="inline-flex min-h-11 shrink-0 items-center text-sm text-muted underline">
+              Open with controls
+            </Link>
           </div>
         </li>
       ))}
-    </ol>
+      </ol>
+    </>
   );
 }
 
@@ -97,18 +152,26 @@ function ScrollVideo({
   item,
   build,
   active,
+  autoplay,
   sound,
+  onRefused,
   onStarted,
 }: {
   item: ScrollItem;
   build: boolean;
   active: boolean;
+  /** False for a video the reader already scrolled past: it stays paused until they press play. */
+  autoplay: boolean;
   sound: boolean;
+  /** The browser did not start the video with sound. */
+  onRefused: () => void;
   onStarted?: (position: number) => void;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
   const reported = useRef(false);
+  /** YouTube's player state: 1 playing, 3 loading. */
+  const playerState = useRef(-1);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -135,6 +198,7 @@ function ScrollVideo({
               setReady(true);
             },
             onStateChange: (e) => {
+              playerState.current = e.data;
               if (e.data === 1 && !reported.current) {
                 reported.current = true;
                 onStarted?.(item.position);
@@ -164,13 +228,23 @@ function ScrollVideo({
   useEffect(() => {
     const p = player.current;
     if (!p || !ready) return;
-    if (active) {
-      if (sound) p.unMute();
-      else p.mute();
-      p.playVideo();
-    } else {
+    if (!active) {
       p.pauseVideo();
+      return;
     }
+    if (sound) p.unMute();
+    else p.mute();
+    // A video that already had its turn keeps its state: the sound follows the button, and it only plays when the reader presses play.
+    if (!autoplay) return;
+    p.playVideo();
+    if (!sound) return;
+    // A browser that refuses sound without a press leaves the video standing. Then it starts silent instead.
+    const check = window.setTimeout(() => {
+      if (playerState.current !== 1 && playerState.current !== 3) onRefused();
+    }, 2500);
+    return () => window.clearTimeout(check);
+    // `autoplay` is read when the video becomes the one in the middle. A change of it alone must not restart anything.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, ready, sound]);
 
   return (

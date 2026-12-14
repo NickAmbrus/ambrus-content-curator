@@ -1,7 +1,7 @@
 import { summarizeMonth } from "@/lib/report";
 import { checkUnsubscribe, unsubscribeToken } from "@/lib/unsubscribe";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { lookbackStart } from "@/lib/digest";
+import { periodDaysFrom, periodMs, recentMs, TUNING } from "@/core/tuning";
 import { digestEmail } from "@/lib/email";
 import { describeWhen, feedLabel } from "@/lib/feeds";
 import { isAuthorizedJob } from "@/lib/jobs";
@@ -10,17 +10,20 @@ const DAY = 24 * 3600_000;
 const now = new Date("2026-12-12T12:00:00Z");
 
 describe("how far back a digest looks", () => {
-  it("looks back a week for the first digest", () => {
-    expect(lookbackStart(null, now).getTime()).toBe(now.getTime() - 7 * DAY);
+  it("takes the days between two digests from the weekdays set", () => {
+    expect(periodDaysFrom([[1, 2, 3, 4, 5, 6, 7]])).toBe(1);
+    expect(periodDaysFrom([[1], [1]])).toBe(7);
+    expect(periodDaysFrom([[1, 4]])).toBe(4);
+    expect(periodDaysFrom([[1, 3, 5], [2]])).toBe(2);
+    expect(periodDaysFrom([])).toBe(1);
   });
-  it("looks back at least four days, so a busy day's overflow is not lost", () => {
-    expect(lookbackStart(new Date(now.getTime() - 3600_000), now).getTime()).toBe(now.getTime() - 4 * DAY);
+  it("a daily digest has a day as its period and three days before it", () => {
+    expect(periodMs(1)).toBe(DAY + TUNING.periodSlackHours * 3600_000);
+    expect(recentMs(1)).toBe(3 * DAY);
   });
-  it("reaches back to the previous digest for weekly schedules", () => {
-    expect(lookbackStart(new Date(now.getTime() - 7 * DAY), now).getTime()).toBe(now.getTime() - 7 * DAY);
-  });
-  it("never looks back more than two weeks", () => {
-    expect(lookbackStart(new Date(now.getTime() - 60 * DAY), now).getTime()).toBe(now.getTime() - 14 * DAY);
+  it("a weekly digest has a week as its period and two weeks at most before it", () => {
+    expect(periodMs(7)).toBe(7 * DAY + TUNING.periodSlackHours * 3600_000);
+    expect(recentMs(7)).toBe(14 * DAY);
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildFeed, type FeedOptions } from "@/core/feed";
+import { buildFeed, explainFeed, type FeedOptions } from "@/core/feed";
+import { autoChannelKind, channelKind, topicNames } from "@/core/tuning";
 import { MODE_RULES, customRule, describeCustomGoal, goalChoices, parseCustomGoal, resolveRule } from "@/core/modes";
 import type { Candidate, Reason } from "@/core/types";
 
@@ -20,6 +21,8 @@ function video(over: Partial<Candidate> & { hoursAgo?: number } = {}): Candidate
     ...rest,
   };
 }
+/** The moment the test digests are built: every video's age counts back from here. */
+const now = new Date(Date.UTC(2026, 11, 12, 12));
 const base: FeedOptions = { hideShorts: true, maxItems: 18, followedPerPage: 6, suggestedPerPage: 0, trending: false };
 
 describe("buildFeed", () => {
@@ -72,25 +75,57 @@ describe("buildFeed", () => {
     expect(out.map((e) => e.id)).toEqual([fresh.id]);
   });
 
-  it("puts three new videos per channel first and lets one channel have eight at most", () => {
-    const flood = Array.from({ length: 10 }, () => video({ sourceId: "loud" }));
+  it("gives a channel three videos of the period first and eight in all", () => {
+    const flood = Array.from({ length: 10 }, (_, i) => video({ sourceId: "loud", hoursAgo: i + 1 }));
     const quiet = video({ sourceId: "quiet", hoursAgo: 500 });
-    const out = buildFeed([...flood, quiet], base).map((e) => e.id);
+    const out = buildFeed([...flood, quiet], { ...base, now }).map((e) => e.id);
     expect(out.filter((id) => flood.some((f) => f.id === id))).toHaveLength(8);
     // The quiet channel is not pushed behind the loud one's fourth video.
     expect(out.indexOf(quiet.id)).toBe(3);
   });
 
-  it("fills up with earlier videos after the new ones, and with shown ones last", () => {
+  it("orders by upload time in three groups: this period, the days before, earlier", () => {
+    const old = video({ hoursAgo: 300 });
+    const today = video({ hoursAgo: 5 });
+    const yesterday = video({ hoursAgo: 40 });
+    const lastWeek = video({ hoursAgo: 150 });
+    const out = explainFeed([old, lastWeek, yesterday, today], { ...base, now });
+    expect(out.map((e) => e.id)).toEqual([today.id, yesterday.id, lastWeek.id, old.id]);
+    expect(out.map((e) => e.group)).toEqual(["period", "recent", "earlier", "earlier"]);
+  });
+
+  it("makes the period a week for a weekly digest", () => {
+    const fiveDays = video({ hoursAgo: 120 });
+    const tenDays = video({ hoursAgo: 240 });
+    const out = explainFeed([tenDays, fiveDays], { ...base, now, periodDays: 7 });
+    expect(out.map((e) => e.group)).toEqual(["period", "recent"]);
+  });
+
+  it("lets the channels take turns inside a group", () => {
+    const a1 = video({ sourceId: "a", hoursAgo: 1 });
+    const a2 = video({ sourceId: "a", hoursAgo: 2 });
+    const a3 = video({ sourceId: "a", hoursAgo: 3 });
+    const b1 = video({ sourceId: "b", hoursAgo: 4 });
+    const c1 = video({ sourceId: "c", hoursAgo: 5 });
+    expect(buildFeed([a1, a2, a3, b1, c1], { ...base, now }).map((e) => e.id)).toEqual([a1.id, b1.id, c1.id, a2.id, a3.id]);
+  });
+
+  it("keeps uploads of the period on top, the ones never shown first", () => {
     const fresh = video({ hoursAgo: 2, seen: "new" });
     const earlier = video({ hoursAgo: 300, seen: "earlier" });
     const shown = video({ hoursAgo: 1, seen: "shown" });
-    const out = buildFeed([shown, earlier, fresh], base).map((e) => e.id);
-    expect(out).toEqual([fresh.id, earlier.id, shown.id]);
+    const out = buildFeed([shown, earlier, fresh], { ...base, now }).map((e) => e.id);
+    expect(out).toEqual([fresh.id, shown.id, earlier.id]);
+  });
+
+  it("leaves out videos older than the oldest group", () => {
+    const ancient = video({ hoursAgo: 24 * 60 });
+    const fresh = video({ hoursAgo: 2 });
+    expect(buildFeed([ancient, fresh], { ...base, now }).map((e) => e.id)).toEqual([fresh.id]);
   });
 
   it("stops filling at the target and respects the reader's own limit", () => {
-    const many = Array.from({ length: 150 }, () => video({ seen: "earlier" }));
+    const many = Array.from({ length: 150 }, (_, i) => video({ seen: "earlier", hoursAgo: 100 + i }));
     const one = video({ hoursAgo: 0, seen: "new" });
     expect(buildFeed([...many, one], { ...base, maxItems: null })).toHaveLength(100);
     expect(buildFeed([...many, one], { ...base, maxItems: null, fillTarget: 20 })).toHaveLength(20);
@@ -177,12 +212,19 @@ describe("buildFeed", () => {
 describe("buildFeed with a feed goal", () => {
   const opts = (mode: keyof typeof MODE_RULES, over: Partial<FeedOptions> = {}): FeedOptions => ({ ...base, rule: MODE_RULES[mode], ...over });
 
-  it("Teach me keeps long videos only and puts education first", () => {
-    const vlog = video({ hoursAgo: 1, durationSeconds: 900, categoryId: 22 });
-    const lesson = video({ hoursAgo: 5, durationSeconds: 1200, categoryId: 27 });
-    const brief = video({ hoursAgo: 2, durationSeconds: 300, categoryId: 27 });
-    const unknown = video({ hoursAgo: 3, durationSeconds: null, categoryId: 27 });
-    expect(buildFeed([vlog, lesson, brief, unknown], opts("learn")).map((e) => e.id)).toEqual([lesson.id, vlog.id]);
+  it("Teach me keeps long videos from learning channels only", () => {
+    const show = video({ hoursAgo: 1, durationSeconds: 900, channelKind: "entertain" });
+    const lesson = video({ hoursAgo: 5, durationSeconds: 1200, channelKind: "learn" });
+    const mixed = video({ hoursAgo: 6, durationSeconds: 1200, channelKind: "both" });
+    const brief = video({ hoursAgo: 2, durationSeconds: 300, channelKind: "learn" });
+    const unknown = video({ hoursAgo: 3, durationSeconds: null, channelKind: "learn" });
+    expect(buildFeed([show, lesson, mixed, brief, unknown], opts("learn")).map((e) => e.id)).toEqual([lesson.id, mixed.id]);
+  });
+
+  it("Entertain me leaves learning channels out, whatever category their videos carry", () => {
+    const business = video({ hoursAgo: 1, durationSeconds: 900, channelKind: "learn", categoryId: 24 });
+    const cars = video({ hoursAgo: 2, durationSeconds: 900, channelKind: "entertain", categoryId: 2 });
+    expect(buildFeed([business, cars], opts("entertain")).map((e) => e.id)).toEqual([cars.id]);
   });
 
   it("Teach me only accepts suggestions from its own categories", () => {
@@ -194,11 +236,12 @@ describe("buildFeed with a feed goal", () => {
     expect(ids).not.toContain(comedy.id);
   });
 
-  it("Keep me company wants 20 minutes or more and no suggestions", () => {
-    const podcast = video({ durationSeconds: 3600 });
-    const clip = video({ durationSeconds: 600 });
+  it("Keep me company wants 10 minutes or more, with no upper limit and no suggestions", () => {
+    const podcast = video({ durationSeconds: 3 * 3600 });
+    const clip = video({ durationSeconds: 590 });
     const suggested = video({ reason: "similar", durationSeconds: 3600 });
-    expect(buildFeed([podcast, clip, suggested], opts("company", { suggestedPerPage: 2 })).map((e) => e.id)).toEqual([podcast.id]);
+    const talk = video({ durationSeconds: 600 });
+    expect(buildFeed([podcast, clip, suggested, talk], opts("company", { suggestedPerPage: 2 })).map((e) => e.id)).toEqual([podcast.id, talk.id]);
   });
 
   it("Quick scroll shows Shorts only, even when Shorts are hidden elsewhere", () => {
@@ -256,5 +299,29 @@ describe("goals the reader writes", () => {
     expect(list.find((g) => g.mode === "custom1")).toMatchObject({ label: "Deep work", ready: true });
     expect(list.find((g) => g.mode === "custom2")).toMatchObject({ label: "Custom 2", ready: false });
     expect(list.find((g) => g.mode === "scroll")?.hidden).toBe(true);
+  });
+});
+
+describe("the kind of a channel", () => {
+  it("reads YouTube's topics first", () => {
+    expect(autoChannelKind(["Knowledge", "Lifestyle_(sociology)"], 24)).toBe("learn");
+    expect(autoChannelKind(["Lifestyle_(sociology)", "Vehicle"], null)).toBe("entertain");
+    expect(autoChannelKind(["Entertainment", "Hip_hop_music"], null)).toBe("entertain");
+    expect(autoChannelKind(["Entertainment", "Society"], null)).toBe("both");
+  });
+  it("falls back to the category most videos carry, then to both", () => {
+    expect(autoChannelKind(["Lifestyle_(sociology)"], 20)).toBe("entertain");
+    expect(autoChannelKind(null, 27)).toBe("learn");
+    expect(autoChannelKind([], 22)).toBe("both");
+    expect(autoChannelKind(undefined, undefined)).toBe("both");
+  });
+  it("lets the reader's own choice win", () => {
+    expect(channelKind({ chosen: "entertain", topics: ["Knowledge"], mainCategory: 27 })).toBe("entertain");
+    expect(channelKind({ chosen: "nonsense", topics: ["Knowledge"] })).toBe("learn");
+    expect(channelKind({ chosen: null, topics: null, mainCategory: null })).toBe("both");
+  });
+  it("shortens YouTube's topic addresses to their names", () => {
+    expect(topicNames(["https://en.wikipedia.org/wiki/Lifestyle_(sociology)", "https://en.wikipedia.org/wiki/Hip_hop_music", 5])).toEqual(["Lifestyle_(sociology)", "Hip_hop_music"]);
+    expect(topicNames(null)).toEqual([]);
   });
 });

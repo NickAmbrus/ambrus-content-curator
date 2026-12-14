@@ -10,6 +10,7 @@ import { TimezoneSelect } from "@/components/app/TimezoneSelect";
 import { Card, Field, Input, LinkButton, Notice, PageShell, PageTitle, Select, ToggleRow } from "@/components/ui";
 import { RowSubmit, SubmitButton } from "@/components/ui/pending";
 import { CUSTOM_LABEL, goalChoices, isCustomMode, isFeedMode, readCustomGoals } from "@/core/modes";
+import { autoChannelKind, isChannelKind } from "@/core/tuning";
 import { importMessage } from "@/core/google-text";
 import { DONATE_URL } from "@/lib/env";
 import { googleImportOn } from "@/lib/google";
@@ -66,13 +67,19 @@ export default async function SettingsPage({
   const supabase = await createClient();
 
   const [{ data: follows }, { data: schedules }, { data: topics }, { data: myTopics }, { data: trendingConfig }] = await Promise.all([
-    supabase.from("follows").select("created_at, sources(id, title, handle)").eq("user_id", user.id).order("created_at"),
+    supabase.rpc("my_channels"),
     supabase.from("schedules").select("id, local_time, weekdays").eq("user_id", user.id).order("local_time"),
     supabase.from("topics").select("id, label").order("sort"),
     supabase.from("user_topics").select("topic_id").eq("user_id", user.id),
     createAdminClient().from("app_config").select("value").eq("key", "trending_enabled").maybeSingle(),
   ]);
-  const channels = (follows ?? []).flatMap((f) => (f.sources ? [f.sources] : []));
+  const channels = (follows ?? []).map((c) => ({
+    id: c.id,
+    title: c.title,
+    handle: c.handle,
+    kind: isChannelKind(c.kind) ? c.kind : null,
+    auto: autoChannelKind(c.topics, c.main_category),
+  }));
   const chosen = new Set((myTopics ?? []).map((t) => t.topic_id));
   // The fields remount when the saved values change, so they always show what is stored.
   const stamp = JSON.stringify([profile, [...chosen].sort()]);

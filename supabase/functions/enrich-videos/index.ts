@@ -151,7 +151,7 @@ async function refreshSources(admin: Admin, cap: number) {
     return out;
   }
   const body = await ytGet("channels", {
-    part: "snippet,contentDetails",
+    part: "snippet,contentDetails,topicDetails",
     id: picked.map((s) => s.external_id).join(","),
     maxResults: BATCH,
   }, Deno.env.get("YOUTUBE_API_KEY"));
@@ -174,6 +174,8 @@ async function refreshSources(admin: Admin, cap: number) {
       handle: facts.handle,
       thumbnail_url: facts.thumbnail_url,
       uploads_playlist_id: facts.uploads_playlist_id,
+      // The topics give a channel its automatic kind (learning or entertainment). A channel without any gets an empty list.
+      topics: facts.topics ?? [],
       refreshed_at,
     }).eq("id", s.id);
   }));

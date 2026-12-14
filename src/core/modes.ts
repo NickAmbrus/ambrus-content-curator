@@ -1,12 +1,15 @@
 /**
  * Feed goals. A goal is a fixed rule the reader picks and can read in full.
  * Nothing here predicts interest or measures popularity: a goal only decides
- * which lengths and kinds of video go in, and which come first.
+ * which lengths, kinds of video and kinds of channel go in, and which come first.
+ * The order inside a digest (newest uploads first, channels taking turns) is set in tuning.ts.
  *
  * Five goals are built in. Two more ("custom1", "custom2") are written by the
  * reader: a name, a length range, words to look for in titles and words to
  * leave out. They are plain rules as well, so no outside service reads them.
  */
+
+import type { ChannelKind } from "./tuning";
 
 export const BUILT_IN_MODES = ["all", "learn", "entertain", "company", "scroll"] as const;
 export const CUSTOM_MODES = ["custom1", "custom2"] as const;
@@ -32,7 +35,9 @@ export interface ModeRule {
   maxSeconds?: number;
   /** "setting" follows the Hide Shorts switch, "never" leaves Shorts out, "only" keeps nothing else. */
   shorts: "setting" | "never" | "only";
-  /** YouTube category numbers that come first. For suggestions these are the only ones allowed. */
+  /** Followed channels of another kind are left out. A channel of the kind "both" always fits. */
+  kinds?: readonly ChannelKind[];
+  /** YouTube category numbers a suggestion must carry. Followed channels go by their kind instead. */
   prefer?: readonly number[];
   /** Videos with one of these words in the title come first. Lower case. */
   firstWords?: readonly string[];
@@ -47,30 +52,32 @@ export interface ModeRule {
 export const MODE_RULES: Record<BuiltInMode, ModeRule> = {
   all: {
     label: "Everything new",
-    description: "Every new video from your channels, newest first.",
+    description: "New videos from all your channels. Uploads since your last digest come first, then the days before.",
     shorts: "setting",
     suggestions: "as-set",
   },
   learn: {
     label: "Teach me",
-    description: "Videos of 8 minutes or more. Education, science and how-to come first.",
+    description: "Videos of 8 minutes or more from your learning channels.",
     minSeconds: 8 * 60,
     shorts: "never",
+    kinds: ["learn"],
     prefer: [27, 28, 26, 25],
     suggestions: "as-set",
   },
   entertain: {
     label: "Entertain me",
-    description: "Videos of 3 minutes or more. Entertainment, comedy, film, games and sport come first.",
+    description: "Videos of 3 minutes or more from your entertainment channels.",
     minSeconds: 3 * 60,
     shorts: "never",
+    kinds: ["entertain"],
     prefer: [24, 23, 1, 20, 17, 19, 15, 10],
     suggestions: "as-set",
   },
   company: {
     label: "Keep me company",
-    description: "Podcasts and long talks of 20 minutes or more, from your channels only. Good with a meal.",
-    minSeconds: 20 * 60,
+    description: "Videos of 10 minutes or more, from your channels only. Good with a meal.",
+    minSeconds: 10 * 60,
     shorts: "never",
     suggestions: "none",
   },

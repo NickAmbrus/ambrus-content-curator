@@ -4,7 +4,9 @@ import { Field, Input, ToggleRow } from "@/components/ui";
 import { buttonClass } from "@/components/ui/button-class";
 import { RowSubmit, SubmitButton } from "@/components/ui/pending";
 import type { Profile } from "@/lib/supabase/server";
+import type { ChannelKind } from "@/core/tuning";
 import { AddChannelsForm } from "./AddChannelsForm";
+import { KindSelect } from "./KindSelect";
 import { TimezoneSelect } from "./TimezoneSelect";
 
 /* Form sections shared by onboarding and settings. `back` is where a form returns after saving. */
@@ -13,6 +15,9 @@ export interface FollowedChannel {
   id: string;
   title: string;
   handle: string | null;
+  /** The kind the reader set by hand, and the automatic one. Without `auto` the row has no kind selector. */
+  kind?: ChannelKind | null;
+  auto?: ChannelKind;
 }
 
 export function ChannelsSection({
@@ -44,19 +49,29 @@ export function ChannelsSection({
         <details className="rounded-xl border border-line bg-surface" open={channels.length <= 8}>
           <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">
             You follow {channels.length} {channels.length === 1 ? "channel" : "channels"}
+            {channels.some((c) => c.auto) ? <span className="ml-2 text-sm font-normal text-muted">Open to set each channel&apos;s kind</span> : null}
           </summary>
+          {channels.some((c) => c.auto) ? (
+            <p className="border-t border-line px-4 py-3 text-sm text-muted">
+              Each channel has a kind. The goal &quot;Teach me&quot; uses your learning channels and &quot;Entertain me&quot; your entertainment channels. Automatic follows
+              the topics YouTube gives the channel. Change it where it is wrong. A change is saved at once and counts from the next digest.
+            </p>
+          ) : null}
           <ul className="flex flex-col divide-y divide-line border-t border-line">
             {channels.map((c) => (
-              <li key={c.id} className="flex min-h-12 items-center justify-between gap-3 px-4 py-1">
-                <span className="min-w-0">
+              <li key={c.id} className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 px-4 py-1">
+                <span className="min-w-0 flex-1 basis-40">
                   <span className="block truncate font-medium">{c.title}</span>
                   {c.handle ? <span className="block truncate text-sm text-muted">{c.handle}</span> : null}
                 </span>
-                <form action={removeChannel}>
-                  <input type="hidden" name="source_id" value={c.id} />
-                  <input type="hidden" name="back" value={back} />
-                  <RowSubmit>Remove</RowSubmit>
-                </form>
+                <span className="flex items-center gap-1">
+                  {c.auto ? <KindSelect sourceId={c.id} title={c.title} chosen={c.kind ?? null} auto={c.auto} /> : null}
+                  <form action={removeChannel}>
+                    <input type="hidden" name="source_id" value={c.id} />
+                    <input type="hidden" name="back" value={back} />
+                    <RowSubmit>Remove</RowSubmit>
+                  </form>
+                </span>
               </li>
             ))}
           </ul>

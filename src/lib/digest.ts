@@ -1,22 +1,15 @@
-import { buildFeed } from "@/core/feed";
+import { buildFeed, type FeedOptions } from "@/core/feed";
 import { budgetState, type BudgetState } from "@/core/budget";
 import { resolveRule } from "@/core/modes";
 import { localDateString } from "@/core/schedule";
+import { channelKind, periodDaysFrom, recentMs } from "@/core/tuning";
 import type { Candidate, FeedEntry, Reason } from "@/core/types";
+import type { Database } from "./supabase/database.types";
 import type { Db, Profile } from "./supabase/server";
 
-const DAY = 24 * 60 * 60 * 1000;
-
-/**
- * How far back a digest looks for videos from followed channels: back to the
- * previous digest, at least 4 days and at most 14. The first digest looks back a week.
- */
-export function lookbackStart(lastFeedAt: Date | null, now: Date): Date {
-  if (!lastFeedAt) return new Date(now.getTime() - 7 * DAY);
-  const earliest = now.getTime() - 14 * DAY;
-  const latest = now.getTime() - 4 * DAY;
-  return new Date(Math.max(earliest, Math.min(latest, lastFeedAt.getTime())));
-}
+type CandidateRow = Database["public"]["Functions"]["digest_candidates"]["Returns"][number];
+/** At most this many thousand videos are looked at for one digest. */
+const CANDIDATE_PAGES = 5;
 
 export interface DigestResult {
   /** Null when there was nothing new, or when this slot already has a digest. */
@@ -25,27 +18,31 @@ export interface DigestResult {
   alreadyExisted: boolean;
 }
 
-/** Assemble and store one digest for one person. Uses the secret-key client. */
-export async function createDigest(
-  admin: Db,
-  profile: Profile,
-  slot: { localDate: string; slotTime: string; scheduleId: string | null },
-  now: Date,
-): Promise<DigestResult> {
+/**
+ * Everything a digest is built from: the videos that could go in and the reader's settings.
+ * The preview tool (scripts/preview-digest.ts) uses the same function, so it shows what a real digest would hold.
+ */
+export async function gatherDigest(admin: Db, profile: Profile, now: Date): Promise<{ candidates: Candidate[]; options: FeedOptions }> {
   const userId = profile.user_id;
-  const { data: last } = await admin
-    .from("feeds")
-    .select("created_at")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const since = lookbackStart(last ? new Date(last.created_at) : null, now);
+  const { data: schedules } = await admin.from("schedules").select("weekdays").eq("user_id", userId).eq("enabled", true);
+  const periodDays = periodDaysFrom((schedules ?? []).map((s) => s.weekdays));
+  // Videos uploaded before this moment count as "earlier": they go in only with "Fill up with earlier videos".
+  const since = new Date(now.getTime() - recentMs(periodDays));
 
-  const { data: rows, error } = await admin.rpc("digest_candidates", { p_user: userId, p_since: since.toISOString() });
-  if (error) throw new Error(`digest_candidates failed: ${error.message}`);
+  // The database answers with 1,000 rows at most per request, so the list is read in parts, newest first.
+  const rows: CandidateRow[] = [];
+  for (let from = 0; from < CANDIDATE_PAGES * 1000; from += 1000) {
+    const { data, error } = await admin
+      .rpc("digest_candidates", { p_user: userId, p_since: since.toISOString() })
+      .order("published_at", { ascending: false })
+      .order("id")
+      .range(from, from + 999);
+    if (error) throw new Error(`digest_candidates failed: ${error.message}`);
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
 
-  const candidates: Candidate[] = (rows ?? []).map((r) => ({
+  const candidates: Candidate[] = rows.map((r) => ({
     id: r.id,
     sourceId: r.source_id,
     publishedAt: r.published_at,
@@ -58,17 +55,34 @@ export async function createDigest(
     title: r.title,
     reason: r.reason as Reason,
     seen: r.seen as Candidate["seen"],
+    channelKind: channelKind({ chosen: r.follow_kind, topics: r.source_topics, mainCategory: r.main_category }),
   }));
+  return {
+    candidates,
+    options: {
+      hideShorts: profile.hide_shorts,
+      maxItems: profile.max_items,
+      followedPerPage: profile.page_size,
+      suggestedPerPage: profile.suggest_per_page,
+      separateSuggestions: profile.suggest_separate,
+      trending: profile.trending,
+      rule: resolveRule(profile.feed_mode, profile.custom_modes),
+      now,
+      periodDays,
+    },
+  };
+}
 
-  const entries = buildFeed(candidates, {
-    hideShorts: profile.hide_shorts,
-    maxItems: profile.max_items,
-    followedPerPage: profile.page_size,
-    suggestedPerPage: profile.suggest_per_page,
-    separateSuggestions: profile.suggest_separate,
-    trending: profile.trending,
-    rule: resolveRule(profile.feed_mode, profile.custom_modes),
-  });
+/** Assemble and store one digest for one person. Uses the secret-key client. */
+export async function createDigest(
+  admin: Db,
+  profile: Profile,
+  slot: { localDate: string; slotTime: string; scheduleId: string | null },
+  now: Date,
+): Promise<DigestResult> {
+  const userId = profile.user_id;
+  const { candidates, options } = await gatherDigest(admin, profile, now);
+  const entries = buildFeed(candidates, options);
   if (entries.length === 0) return { feedId: null, entries, alreadyExisted: false };
 
   const { data: feedId, error: createError } = await admin.rpc("create_feed", {

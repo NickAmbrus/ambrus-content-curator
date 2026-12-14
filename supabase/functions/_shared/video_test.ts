@@ -117,6 +117,7 @@ Deno.test("channelFacts picks the medium thumbnail, then the default one", () =>
       thumbnails: { default: { url: "https://yt3.example/d.jpg" }, medium: { url: "https://yt3.example/m.jpg" } },
     },
     contentDetails: { relatedPlaylists: { likes: "", uploads: "UUX6OQ3DkcsbYNE6H8uQQuVA" } },
+    topicDetails: { topicCategories: ["https://en.wikipedia.org/wiki/Entertainment", "https://en.wikipedia.org/wiki/Lifestyle_(sociology)"] },
   };
   assertEquals(channelFacts(resource), {
     external_id: "UCX6OQ3DkcsbYNE6H8uQQuVA",
@@ -124,6 +125,7 @@ Deno.test("channelFacts picks the medium thumbnail, then the default one", () =>
     handle: "@mrbeast",
     thumbnail_url: "https://yt3.example/m.jpg",
     uploads_playlist_id: "UUX6OQ3DkcsbYNE6H8uQQuVA",
+    topics: ["Entertainment", "Lifestyle_(sociology)"],
   });
   const bare = { id: "UCaaaaaaaaaaaaaaaaaaaaaa", snippet: { thumbnails: { default: { url: "https://yt3.example/d.jpg" } } } };
   assertEquals(channelFacts(bare), {
@@ -132,6 +134,8 @@ Deno.test("channelFacts picks the medium thumbnail, then the default one", () =>
     handle: null,
     thumbnail_url: "https://yt3.example/d.jpg",
     uploads_playlist_id: null,
+    // No topics in the answer: null, so stored ones are never wiped by a call that did not ask for them.
+    topics: null,
   });
   assertEquals(channelFacts(undefined), null);
   assertEquals(channelFacts({}), null);

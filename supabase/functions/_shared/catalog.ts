@@ -79,7 +79,8 @@ export async function upsertChannels(
   const { data, error } = await admin
     .from("sources")
     .upsert(
-      channels.map((c) => ({ kind: "youtube_channel", ...c, refreshed_at, ...extra })),
+      // Topics are left out here: the daily refresh reads them, and an answer without them must not wipe stored ones.
+      channels.map(({ topics: _topics, ...c }) => ({ kind: "youtube_channel", ...c, refreshed_at, ...extra })),
       { onConflict: "kind,external_id" },
     )
     .select("id, external_id");

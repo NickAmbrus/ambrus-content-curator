@@ -1,6 +1,9 @@
 /** Why an item is in a digest. Shown to the reader on every card. */
 export type Reason = "following" | "similar" | "trending" | `topic:${string}`;
 
+/** Where a followed video sits in a digest: uploaded in this digest period, in the days before, earlier, or one more from a channel that had its share. */
+export type FeedGroup = "period" | "recent" | "earlier" | "more";
+
 /** A video that could go into a digest. */
 export interface Candidate {
   /** How the reader met this video before: new since the last digest, earlier and never shown, or shown and not opened. */
@@ -19,6 +22,8 @@ export interface Candidate {
   categoryId?: number | null;
   /** Only needed for goals that look for words in titles. */
   title?: string | null;
+  /** What the channel is for. Goals that name kinds leave other followed channels out. Unknown counts as "both". */
+  channelKind?: "learn" | "entertain" | "both";
   reason: Reason;
 }
 

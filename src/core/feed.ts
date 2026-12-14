@@ -1,6 +1,7 @@
 import { MODE_RULES, type ModeRule } from "./modes";
 import { treatAsShort } from "./shorts";
-import type { Candidate, FeedEntry } from "./types";
+import { earlierMs, periodMs, recentMs, TUNING } from "./tuning";
+import type { Candidate, FeedEntry, FeedGroup } from "./types";
 
 export interface FeedOptions {
   hideShorts: boolean;
@@ -15,20 +16,24 @@ export interface FeedOptions {
   trending: boolean;
   /** Item ids this person already received in earlier digests. */
   alreadyDelivered?: ReadonlySet<string>;
-  /** At most this many new videos from one channel per digest. */
+  /** At most this many videos from one channel inside each group. Defaults to the numbers in tuning.ts. */
   perSourceCap?: number;
-  /** With earlier videos filling the digest: at most this many videos from one channel in all. */
+  /** At most this many videos from one channel in a whole digest. */
   fillPerSourceCap?: number;
-  /** With earlier videos filling the digest: stop filling at this many videos from followed channels. */
+  /** Stop at this many videos from followed channels when the reader set no limit. */
   fillTarget?: number;
+  /** The moment the digest is built. Defaults to the newest upload among the candidates. */
+  now?: Date;
+  /** Days between two digests of this reader: 1 for daily, 7 for weekly. */
+  periodDays?: number;
   /** What the feed is for. Defaults to everything new. */
   rule?: ModeRule;
 }
 
 /** A digest never holds more followed videos than this, whatever the settings say. */
-export const HARD_MAX_FOLLOWED = 200;
-/** Filling with earlier videos stops here unless the reader set a limit of their own. */
-export const FILL_TARGET = 100;
+export const HARD_MAX_FOLLOWED = TUNING.hardMax;
+/** A digest stops here unless the reader set a limit of their own. */
+export const FILL_TARGET = TUNING.fillTarget;
 /** A separate list of suggestions never holds more than this. */
 export const MAX_SEPARATE_SUGGESTIONS = 12;
 
@@ -63,11 +68,81 @@ function roundRobin(groups: Candidate[][], limit: number): Candidate[] {
   return out;
 }
 
+export interface OrderOptions {
+  nowMs: number;
+  periodDays: number;
+  /** Videos a goal puts first inside their group. */
+  comesFirst?: (c: Candidate) => boolean;
+  perGroupCap?: number;
+  totalCap?: number;
+}
+
+/** Channels take turns: the first video of each channel, then the second of each. The order of the first videos is kept. */
+function takeTurns(sorted: Candidate[]): Candidate[] {
+  const byChannel = new Map<string, Candidate[]>();
+  for (const c of sorted) {
+    const list = byChannel.get(c.sourceId);
+    if (list) list.push(c);
+    else byChannel.set(c.sourceId, [c]);
+  }
+  return roundRobin([...byChannel.values()], sorted.length);
+}
+
+/**
+ * The order of the videos from followed channels. Three groups by upload time, one after the other:
+ * this digest period, the days before, and earlier. Inside a group the videos never shown come first,
+ * then newest first, each channel gets a fixed share and the channels take turns.
+ * What a channel has beyond its share follows at the very end. All numbers are in tuning.ts.
+ */
+export function orderFollowed(followed: readonly Candidate[], o: OrderOptions): { c: Candidate; group: FeedGroup }[] {
+  const limits = [periodMs(o.periodDays), recentMs(o.periodDays), earlierMs()];
+  const names: FeedGroup[] = ["period", "recent", "earlier"];
+  const caps = o.perGroupCap != null ? [o.perGroupCap, o.perGroupCap, o.perGroupCap] : [TUNING.perChannel.period, TUNING.perChannel.recent, TUNING.perChannel.earlier];
+  const totalCap = Math.max(caps[0], o.totalCap ?? TUNING.perChannel.total);
+  const first = o.comesFirst ?? (() => false);
+  const shown = (c: Candidate) => (TUNING.shownLast && c.seen === "shown" ? 1 : 0);
+  const inGroup = (a: Candidate, b: Candidate) => shown(a) - shown(b) || Number(first(b)) - Number(first(a)) || newestFirst(a, b);
+
+  const groups: Candidate[][] = [[], [], []];
+  for (const c of followed) {
+    const age = o.nowMs - Date.parse(c.publishedAt);
+    const g = limits.findIndex((limit) => age <= limit);
+    if (g >= 0) groups[g].push(c);
+  }
+  const perChannel = new Map<string, number>();
+  const out: { c: Candidate; group: FeedGroup }[] = [];
+  const over: Candidate[] = [];
+  groups.forEach((list, g) => {
+    const inThisGroup = new Map<string, number>();
+    const picked: Candidate[] = [];
+    for (const c of list.sort(inGroup)) {
+      const here = inThisGroup.get(c.sourceId) ?? 0;
+      const all = perChannel.get(c.sourceId) ?? 0;
+      if (here >= caps[g] || all >= totalCap) {
+        over.push(c);
+        continue;
+      }
+      inThisGroup.set(c.sourceId, here + 1);
+      perChannel.set(c.sourceId, all + 1);
+      picked.push(c);
+    }
+    for (const c of TUNING.mixChannels ? takeTurns(picked) : picked) out.push({ c, group: names[g] });
+  });
+  for (const c of over) {
+    const all = perChannel.get(c.sourceId) ?? 0;
+    if (all >= totalCap) continue;
+    perChannel.set(c.sourceId, all + 1);
+    out.push({ c, group: "more" });
+  }
+  return out;
+}
+
 /**
  * Build one digest. There is no ranking by popularity or predicted interest:
- * followed channels come newest first, and suggestions are taken in turn from
- * each source of suggestions. A feed goal (see modes.ts) narrows what goes in
- * by length and kind, and may put some videos first.
+ * followed channels come in the order of `orderFollowed` (newest uploads first,
+ * channels taking turns), and suggestions are taken in turn from each source of
+ * suggestions. A feed goal (see modes.ts) narrows what goes in by length, kind
+ * of video and kind of channel, and may put some videos first.
  *
  * Every page holds up to `followedPerPage` videos from followed channels and
  * up to `suggestedPerPage` suggestions after them. With separate suggestions
@@ -78,28 +153,32 @@ function roundRobin(groups: Candidate[][], limit: number): Candidate[] {
  * nothing new from followed channels produces no digest.
  */
 export function buildFeed(candidates: readonly Candidate[], opts: FeedOptions): FeedEntry[] {
+  return explainFeed(candidates, opts).map(({ id, reason, page }) => ({ id, reason, page }));
+}
+
+/** As buildFeed, with the group of every followed video. The preview tool prints it. */
+export function explainFeed(candidates: readonly Candidate[], opts: FeedOptions): (FeedEntry & { group: FeedGroup | null })[] {
   const perPage = Math.max(1, Math.floor(opts.followedPerPage));
   const extraPerPage = Math.max(0, Math.floor(opts.suggestedPerPage));
   const maxFollowed = Math.min(HARD_MAX_FOLLOWED, opts.maxItems == null ? HARD_MAX_FOLLOWED : Math.max(0, Math.floor(opts.maxItems)));
   if (maxFollowed === 0) return [];
   const delivered = opts.alreadyDelivered ?? new Set<string>();
-  const perSource = opts.perSourceCap ?? 3;
   const rule = opts.rule ?? MODE_RULES.all;
   const preferred = new Set(rule.prefer ?? []);
   const firstWords = rule.firstWords ?? [];
   const skipWords = rule.skipWords ?? [];
+  const kinds = rule.kinds ?? [];
   const titleHas = (c: Candidate, words: readonly string[]) => {
     if (words.length === 0 || !c.title) return false;
     const t = c.title.toLowerCase();
     return words.some((w) => t.includes(w));
   };
-  const comesFirst = (c: Candidate) => (c.categoryId != null && preferred.has(c.categoryId)) || titleHas(c, firstWords);
-  const ordered = preferred.size > 0 || firstWords.length > 0;
 
   // 1. Drop what must never be shown, and what the chosen goal leaves out.
   const usable = candidates.filter((c) => {
     if (delivered.has(c.id) || c.isLive || c.embeddable === false) return false;
     if (titleHas(c, skipWords)) return false;
+    if (kinds.length > 0 && c.reason === "following" && c.channelKind != null && c.channelKind !== "both" && !kinds.includes(c.channelKind)) return false;
     const short = treatAsShort(c);
     if (rule.shorts === "only") return short;
     if (short && (rule.shorts === "never" || opts.hideShorts)) return false;
@@ -116,30 +195,22 @@ export function buildFeed(candidates: readonly Candidate[], opts: FeedOptions): 
   }
   const unique = [...byId.values()];
 
-  const byGoal = (a: Candidate, b: Candidate) =>
-    ordered && comesFirst(a) !== comesFirst(b) ? (comesFirst(a) ? -1 : 1) : newestFirst(a, b);
-  // New videos come first, at most `perSource` per channel. After them the digest fills up with
-  // what is left: more of the new ones, then earlier videos never shown, then ones shown and not opened.
-  const rank = (c: Candidate) => (c.seen === "shown" ? 2 : c.seen === "earlier" ? 1 : 0);
-  const followed = unique.filter((c) => c.reason === "following").sort((a, b) => rank(a) - rank(b) || byGoal(a, b));
+  const followed = unique.filter((c) => c.reason === "following");
   // A digest needs at least one video that was never in a digest before.
-  if (!followed.some((c) => rank(c) < 2)) return [];
-  const fresh = capPerSource(followed.filter((c) => rank(c) === 0), perSource);
-  const taken = new Set(fresh.map((c) => c.id));
-  const perChannel = new Map<string, number>();
-  for (const c of fresh) perChannel.set(c.sourceId, (perChannel.get(c.sourceId) ?? 0) + 1);
-  const fillCap = Math.max(perSource, opts.fillPerSourceCap ?? 8);
-  const target = Math.max(fresh.length, opts.maxItems == null ? (opts.fillTarget ?? FILL_TARGET) : maxFollowed);
-  const fill: Candidate[] = [];
-  for (const c of followed) {
-    if (fresh.length + fill.length >= target) break;
-    if (taken.has(c.id)) continue;
-    const n = perChannel.get(c.sourceId) ?? 0;
-    if (n >= fillCap) continue;
-    perChannel.set(c.sourceId, n + 1);
-    fill.push(c);
-  }
-  const following = [...fresh, ...fill].slice(0, maxFollowed);
+  if (!followed.some((c) => c.seen !== "shown")) return [];
+  const nowMs = opts.now ? opts.now.getTime() : Math.max(...followed.map((c) => Date.parse(c.publishedAt)));
+  const ordered = orderFollowed(followed, {
+    nowMs,
+    periodDays: opts.periodDays ?? 1,
+    comesFirst: firstWords.length > 0 ? (c) => titleHas(c, firstWords) : undefined,
+    perGroupCap: opts.perSourceCap,
+    totalCap: opts.fillPerSourceCap,
+  });
+  const inPeriod = ordered.filter((e) => e.group === "period").length;
+  const target = Math.max(inPeriod, opts.maxItems == null ? (opts.fillTarget ?? FILL_TARGET) : maxFollowed);
+  const placed = ordered.slice(0, Math.min(target, maxFollowed));
+  const following = placed.map((e) => e.c);
+  const groupOf = new Map(placed.map((e) => [e.c.id, e.group]));
   if (following.length === 0) return [];
   const pages = Math.ceil(following.length / perPage);
 
@@ -171,13 +242,13 @@ export function buildFeed(candidates: readonly Candidate[], opts: FeedOptions): 
   }
 
   // 4. Lay the pages out.
-  const out: FeedEntry[] = [];
+  const out: (FeedEntry & { group: FeedGroup | null })[] = [];
   for (let p = 0; p < pages; p++) {
-    for (const c of following.slice(p * perPage, (p + 1) * perPage)) out.push({ id: c.id, reason: c.reason, page: p + 1 });
+    for (const c of following.slice(p * perPage, (p + 1) * perPage)) out.push({ id: c.id, reason: c.reason, page: p + 1, group: groupOf.get(c.id) ?? null });
     if (!opts.separateSuggestions) {
-      for (const c of extras.slice(p * extraPerPage, (p + 1) * extraPerPage)) out.push({ id: c.id, reason: c.reason, page: p + 1 });
+      for (const c of extras.slice(p * extraPerPage, (p + 1) * extraPerPage)) out.push({ id: c.id, reason: c.reason, page: p + 1, group: null });
     }
   }
-  if (opts.separateSuggestions) for (const c of extras) out.push({ id: c.id, reason: c.reason, page: 0 });
+  if (opts.separateSuggestions) for (const c of extras) out.push({ id: c.id, reason: c.reason, page: 0, group: null });
   return out;
 }
