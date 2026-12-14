@@ -1,3 +1,4 @@
+import { InstallHelp } from "@/components/app/InstallHelp";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { refreshDigest } from "@/app/(app)/actions";
@@ -163,6 +164,7 @@ export default async function HomePage({
           </ul>
         </>
       ) : null}
+      <InstallHelp card />
     </PageShell>
   );
 }

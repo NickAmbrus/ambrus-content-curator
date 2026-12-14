@@ -11,7 +11,23 @@ interface InstallPromptEvent extends Event {
 type Platform = "unknown" | "installed" | "ios" | "android" | "desktop";
 
 /** Plain steps for putting the app on the home screen, matched to the device in hand. */
-export function InstallHelp() {
+/**
+ * How to put the app on the home screen of this device. With `card` it draws its own box and heading,
+ * and shows nothing on a device that already runs the installed app.
+ */
+export function InstallHelp({ card = false }: { card?: boolean } = {}) {
+  const body = InstallSteps({ quiet: card });
+  if (!card) return body;
+  if (!body) return null;
+  return (
+    <section className="mt-8 rounded-xl border border-line bg-surface p-4" aria-label="Install the app">
+      <h2 className="mb-2 font-medium">Install the app on this device</h2>
+      {body}
+    </section>
+  );
+}
+
+function InstallSteps({ quiet }: { quiet: boolean }) {
   const [platform, setPlatform] = useState<Platform>("unknown");
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
   const [host, setHost] = useState("");
@@ -38,6 +54,7 @@ export function InstallHelp() {
     };
   }, []);
 
+  if (quiet && (platform === "installed" || platform === "unknown")) return null;
   if (platform === "installed") return <p className="text-sm">You are using the installed app.</p>;
 
   const installButton = prompt ? (
