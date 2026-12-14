@@ -2,17 +2,11 @@
 
 Things only Nick can do. Each entry says exactly what to click. The build never waits on these.
 
-## Open: two things after the ordering change (14 Dec 2026)
+## Open: one decision after the ordering change (14 Dec 2026)
 
-**1. One approval: publish two server functions.** `channel-view` (12 long videos, Shorts on request) and `enrich-videos` (reads YouTube's topic labels for new channels) are written and tested. The Supabase tool asks for your approval before it changes the live project. Approve the deploy when Claude asks, or run this in the project folder:
+The two server functions (`channel-view`, `enrich-videos`) were published on 14 Dec 2026 after your approval. Checked live: Alex Hormozi opens with 12 long videos, "Shorts" shows 12 Shorts, "Live streams" shows past streams.
 
-```
-npx supabase@3.6.0 functions deploy channel-view enrich-videos --remote=wdulosozyejarlcyzydo --use-api --yes
-```
-
-Until then the channel page works from the 30 newest uploads of a channel, and channels you add get their kind from the category of their videos.
-
-**2. One decision: what "the best videos of the last 3 days" means.** Today the days before are ordered newest first, with channels taking turns. Two ways to rank them:
+**What "the best videos of the last 3 days" means.** Today the days before are ordered newest first, with channels taking turns. Two ways to rank them:
 
 - **By your own opens:** channels whose videos you open most come first. Uses only what you do in this app.
 - **By views:** videos that get far more views than is usual for their channel come first. This needs view counts from YouTube (cheap) and it ends the promise "no ranking by popularity" on the home page and in the README.
