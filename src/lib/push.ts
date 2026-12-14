@@ -1,3 +1,5 @@
+import { renameString } from "@/core/texts";
+import { serverOverrides } from "@/lib/texts";
 import { sendNotification, setVapidDetails } from "web-push";
 import { APP_URL } from "./env";
 import type { Db } from "./supabase/server";
@@ -28,12 +30,15 @@ function configure(): boolean {
 export async function sendPushToUser(admin: Db, userId: string, payload: PushPayload): Promise<number> {
   if (!configure()) return 0;
   const { data: subs } = await admin.from("push_subscriptions").select("*").eq("user_id", userId);
+  // The owner's renamed texts apply to notifications too.
+  const renames = await serverOverrides();
+  const message = JSON.stringify({ ...payload, title: renameString(payload.title, renames), body: renameString(payload.body, renames) });
   let ok = 0;
   for (const s of subs ?? []) {
     try {
       await sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        JSON.stringify(payload),
+        message,
         { TTL: 3 * 60 * 60, urgency: "normal", timeout: 8000 },
       );
       ok++;

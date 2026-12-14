@@ -1,3 +1,5 @@
+import { renameHtml, renameLines, renameString } from "@/core/texts";
+import { serverOverrides } from "@/lib/texts";
 import { APP_URL, DONATE_URL } from "./env";
 import { spokenDuration, type MonthReport } from "./report";
 
@@ -103,11 +105,16 @@ export async function sendEmail(input: {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   if (!key || !from) return "not_configured";
+  // The owner's renamed texts apply to emails too.
+  const renames = await serverOverrides();
+  const subject = renameString(input.subject, renames);
+  const html = renameHtml(input.html, renames);
+  const text = renameLines(input.text, renames);
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({ from, to: [input.to], subject: input.subject, html: input.html, text: input.text, headers: input.headers }),
+      body: JSON.stringify({ from, to: [input.to], subject, html, text, headers: input.headers }),
       signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return "sent";

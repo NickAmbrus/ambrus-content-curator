@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { renameText } from "@/app/texts-actions";
-import { cleanOverrides, normalizeText, renamed, TEXT_MAX, type TextOverrides as Overrides } from "@/core/texts";
+import { cleanOverrides, hasNumbers, normalizeText, numberPattern, renamed, renameOf, TEXT_MAX, type TextOverrides as Overrides } from "@/core/texts";
 
 const OWNER_FLAG = "curator.owner";
 const OWNER_EVENT = "curator-owner";
@@ -24,9 +24,25 @@ export function OwnerFlag({ owner }: { owner: boolean }) {
 }
 
 interface Shown {
-  original: string;
   raw: string;
   shown: string;
+}
+
+/** A text picked for renaming: its exact wording, its wording with numbers left open, and which of the two is being renamed. */
+interface Target {
+  exact: string;
+  pattern: string | null;
+  usePattern: boolean;
+  value: string;
+}
+
+function targetFor(raw: string, overrides: Overrides): Target {
+  const exact = normalizeText(raw);
+  const pattern = hasNumbers(exact) ? numberPattern(exact).key : null;
+  // A sentence with a count in it is renamed for every count. A short label such as "Custom 1" is renamed by itself.
+  const usePattern = pattern !== null && !Object.hasOwn(overrides, exact) && (Object.hasOwn(overrides, pattern) || exact.length > 14);
+  const key = usePattern && pattern ? pattern : exact;
+  return { exact, pattern, usePattern, value: overrides[key] ?? key };
 }
 
 /** React has taken over this part of the page. Texts are only changed after that, so loading is never disturbed. */
@@ -60,12 +76,15 @@ export function TextOverrides() {
   const [overrides, setOverrides] = useState<Overrides>({});
   const [owner, setOwner] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [target, setTarget] = useState<{ original: string; value: string } | null>(null);
+  const [target, setTarget] = useState<Target | null>(null);
+  const [manual, setManual] = useState({ from: "", to: "" });
   const [listOpen, setListOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const overridesRef = useRef<Overrides>({});
   const shownRef = useRef(new WeakMap<Text, Shown>());
+  const hintsRef = useRef(new WeakMap<Element, Shown>());
+  const titleRef = useRef<Shown | null>(null);
 
   // Load the renames: first the copy this browser kept, then the current ones from the server.
   useEffect(() => {
@@ -126,7 +145,37 @@ export function TextOverrides() {
       }
       const raw = node.data;
       node.data = next;
-      shown.set(node, { original: normalizeText(raw), raw, shown: next });
+      shown.set(node, { raw, shown: next });
+    };
+    // The grey hint inside an empty field.
+    const hints = hintsRef.current;
+    const applyHint = (el: Element) => {
+      const current = el.getAttribute("placeholder");
+      if (current === null || el.closest("[data-text-editor]")) return;
+      const rec = hints.get(el);
+      if (rec && rec.shown === current) return;
+      const next = renamed(current, overridesRef.current);
+      if (next === null) {
+        hints.delete(el);
+        return;
+      }
+      el.setAttribute("placeholder", next);
+      hints.set(el, { raw: current, shown: next });
+    };
+    // The browser tab's title, part by part ("Search · Ambrus Content Curator").
+    const applyTitle = () => {
+      const current = document.title;
+      if (titleRef.current?.shown === current) return;
+      const next = current
+        .split(" · ")
+        .map((part) => renameOf(part, overridesRef.current)?.value ?? part)
+        .join(" · ");
+      if (next === current) {
+        titleRef.current = null;
+        return;
+      }
+      titleRef.current = { raw: current, shown: next };
+      document.title = next;
     };
     const retry = () => {
       timer = null;
@@ -142,8 +191,17 @@ export function TextOverrides() {
       if (rec && rec.shown === node.data) node.data = rec.raw;
       shown.delete(node);
     }
+    for (const el of document.querySelectorAll("[placeholder]")) {
+      const rec = hints.get(el);
+      if (rec && rec.shown === el.getAttribute("placeholder")) el.setAttribute("placeholder", rec.raw);
+      hints.delete(el);
+    }
+    if (titleRef.current && titleRef.current.shown === document.title) document.title = titleRef.current.raw;
+    titleRef.current = null;
     if (Object.keys(overrides).length === 0) return;
     for (const node of textNodes(document.body)) apply(node);
+    for (const el of document.querySelectorAll("[placeholder]")) applyHint(el);
+    applyTitle();
 
     const observer = new MutationObserver((records) => {
       for (const record of records) {
@@ -151,12 +209,25 @@ export function TextOverrides() {
           if (record.target.nodeType === Node.TEXT_NODE) apply(record.target as Text);
           continue;
         }
-        for (const added of record.addedNodes) for (const node of textNodes(added)) apply(node);
+        if (record.type === "attributes") {
+          applyHint(record.target as Element);
+          continue;
+        }
+        for (const added of record.addedNodes) {
+          for (const node of textNodes(added)) apply(node);
+          if (added instanceof Element) {
+            if (added.hasAttribute("placeholder")) applyHint(added);
+            for (const el of added.querySelectorAll("[placeholder]")) applyHint(el);
+          }
+        }
       }
     });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder"] });
+    const titleObserver = new MutationObserver(applyTitle);
+    titleObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
     return () => {
       observer.disconnect();
+      titleObserver.disconnect();
       if (timer !== null) clearTimeout(timer);
     };
   }, [overrides]);
@@ -184,13 +255,22 @@ export function TextOverrides() {
       if (inEditor(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
-      const node = e.target instanceof Element ? findText(e) : null;
-      if (!node || skipped(node)) return;
-      const rec = shownRef.current.get(node);
-      const original = rec && rec.shown === node.data ? rec.original : normalizeText(node.data);
+      if (!(e.target instanceof Element)) return;
+      let raw: string | null = null;
+      const hint = e.target.getAttribute("placeholder");
+      if (hint !== null && !(e.target as HTMLInputElement).value) {
+        const rec = hintsRef.current.get(e.target);
+        raw = rec && rec.shown === hint ? rec.raw : hint;
+      } else {
+        const node = findText(e);
+        if (!node || skipped(node)) return;
+        const rec = shownRef.current.get(node);
+        raw = rec && rec.shown === node.data ? rec.raw : node.data;
+      }
+      if (!normalizeText(raw)) return;
       setMessage(null);
       setListOpen(false);
-      setTarget({ original, value: overridesRef.current[original] ?? original });
+      setTarget(targetFor(raw, overridesRef.current));
     };
     const block = (e: Event) => {
       if (inEditor(e.target)) return;
@@ -200,7 +280,7 @@ export function TextOverrides() {
     const onOver = (e: MouseEvent) => {
       clearHover();
       if (inEditor(e.target) || !(e.target instanceof Element)) return;
-      if (!textNodes(e.target).some((n) => n.parentElement === e.target && normalizeText(n.data))) return;
+      if (!e.target.hasAttribute("placeholder") && !textNodes(e.target).some((n) => n.parentElement === e.target && normalizeText(n.data))) return;
       hovered = e.target;
       hovered.setAttribute("data-text-edit-hover", "");
     };
@@ -238,6 +318,7 @@ export function TextOverrides() {
 
   if (!owner) return null;
   const count = Object.keys(overrides).length;
+  const targetKey = target ? (target.usePattern && target.pattern ? target.pattern : target.exact) : "";
   const button = "inline-flex min-h-10 items-center justify-center rounded-lg border border-line bg-surface px-3 text-sm font-medium hover:bg-surface-2 disabled:opacity-60";
   const primary = "inline-flex min-h-10 items-center justify-center rounded-lg bg-accent px-3 text-sm font-medium text-accent-text disabled:opacity-60";
 
@@ -261,12 +342,29 @@ export function TextOverrides() {
               className="flex flex-col gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                void save(target.original, target.value);
+                void save(targetKey, target.value);
               }}
             >
               <p className="text-xs text-muted">
-                Original: <span className="text-text">{target.original}</span>
+                Original: <span className="text-text">{targetKey}</span>
               </p>
+              {target.pattern ? (
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={target.usePattern}
+                    onChange={(e) => {
+                      const key = e.target.checked && target.pattern ? target.pattern : target.exact;
+                      setTarget({ ...target, usePattern: e.target.checked, value: overrides[key] ?? key });
+                    }}
+                  />
+                  <span>
+                    Rename it for every number. The number stays where you write {"{1}"}
+                    {target.pattern.includes("{2}") ? ", the second one at {2}" : ""}.
+                  </span>
+                </label>
+              ) : null}
               <label className="text-sm font-medium" htmlFor="text-edit-box">
                 New text
               </label>
@@ -283,8 +381,8 @@ export function TextOverrides() {
                 <button type="submit" className={primary} disabled={busy}>
                   {busy ? "Saving" : "Save"}
                 </button>
-                {overrides[target.original] ? (
-                  <button type="button" className={button} disabled={busy} onClick={() => void save(target.original, "")}>
+                {overrides[targetKey] ? (
+                  <button type="button" className={button} disabled={busy} onClick={() => void save(targetKey, "")}>
                     Back to the original
                   </button>
                 ) : null}
@@ -298,6 +396,17 @@ export function TextOverrides() {
               <p className="min-w-0 flex-1 text-sm">
                 <span className="font-medium">Edit mode.</span> Click any text to rename it. Links and buttons do nothing while this is on.
               </p>
+              <button
+                type="button"
+                className={button}
+                onClick={() => {
+                  const raw = titleRef.current?.raw ?? document.title;
+                  setMessage(null);
+                  setTarget(targetFor(raw.split(" · ")[0] ?? raw, overrides));
+                }}
+              >
+                Tab title
+              </button>
               <button type="button" className={button} onClick={() => setListOpen((v) => !v)}>
                 {listOpen ? "Hide renamed texts" : `Renamed texts (${count})`}
               </button>
@@ -328,12 +437,50 @@ export function TextOverrides() {
                     <span className="block truncate text-muted">{original}</span>
                     <span className="block truncate">{value}</span>
                   </span>
-                  <button type="button" className={button} disabled={busy} onClick={() => setTarget({ original, value })}>
+                  <button type="button" className={button} disabled={busy} onClick={() => setTarget({ exact: original, pattern: null, usePattern: false, value })}>
                     Change
                   </button>
                 </li>
               ))}
             </ul>
+          ) : null}
+          {listOpen && !target ? (
+            <form
+              className="flex flex-col gap-2 rounded-lg border border-line p-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const from = normalizeText(manual.from);
+                if (!from) return;
+                void save(hasNumbers(from) ? numberPattern(from).key : from, manual.to).then(() => setManual({ from: "", to: "" }));
+              }}
+            >
+              <p className="text-sm font-medium">A text you cannot click: emails and notifications</p>
+              <p className="text-xs text-muted">
+                Type the text exactly as it reads now, then the new one. Numbers change by themselves: write {"{1}"} in the new text where the first number goes, {"{2}"} for the
+                second.
+              </p>
+              <input
+                aria-label="Text as it reads now"
+                placeholder="Text as it reads now"
+                maxLength={TEXT_MAX}
+                value={manual.from}
+                onChange={(e) => setManual({ ...manual, from: e.target.value })}
+                className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-base"
+              />
+              <input
+                aria-label="New text"
+                placeholder="New text"
+                maxLength={TEXT_MAX}
+                value={manual.to}
+                onChange={(e) => setManual({ ...manual, to: e.target.value })}
+                className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-base"
+              />
+              <div>
+                <button type="submit" className={primary} disabled={busy || !manual.from.trim() || !manual.to.trim()}>
+                  {busy ? "Saving" : "Save"}
+                </button>
+              </div>
+            </form>
           ) : null}
         </div>
       </div>

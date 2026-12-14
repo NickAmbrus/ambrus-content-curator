@@ -45,11 +45,17 @@ Done on 14 Dec 2026:
 
 Still to do, and only the owner can do it:
 
-1. **Record the demo video** (1 to 2 minutes, screen recording, no sound needed). Google wants to see, in this order:
-   1. The app in the browser with `curator.nickambrus.com` in the address bar. Open Settings, Channels.
-   2. A press on "Import my YouTube subscriptions".
-   3. Google's screens in English (language menu at the bottom left of Google's page): the account choice, the "Google hasn't verified this app" screen, and the permission screen that names "View your YouTube account". The address bar must be readable on these screens, because Google checks the client id in it.
-   4. The press on Allow, then the app's Settings page with the line that says how many channels were added, and the channel list below it.
+1. **Record the demo video** (1 to 2 minutes, screen recording, no sound needed). Click by click:
+   1. Press `Cmd + Shift + 5`, choose "Record Entire Screen", press Record.
+   2. In the browser open `curator.nickambrus.com/settings`. Keep the address bar in view the whole time.
+   3. Stop for a second at Channels, then press "Import my YouTube subscriptions".
+   4. On Google's page, open the language menu at the bottom left and pick English.
+   5. Click once into the address bar so the full address shows, wait two seconds, then click back on the page. Google checks the client id in that address.
+   6. Pick your account.
+   7. On "Google hasn't verified this app", wait two seconds, then press the link "Go to nickambrus.com (unsafe)".
+   8. On the permission screen that says "View your YouTube account", wait three seconds so it can be read, then press Continue.
+   9. Back in Settings, stop on the line that says how many channels were added, then scroll through the channel list.
+   10. Press the stop button in the menu bar at the top. The file lands on your Desktop.
 2. Upload the recording to YouTube as **Unlisted** and copy its link.
 3. Google Auth Platform, **Data access**, bottom of the page: paste the link into "YouTube link", Save.
 4. **Verification centre**, "Prepare for verification", Confirm. Google answers by email to the developer contact. Forward anything they ask and Claude drafts the reply.
