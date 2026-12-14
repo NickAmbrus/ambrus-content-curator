@@ -51,5 +51,5 @@ Nick asked me to choose and set up the donation service. Choice: Ko-fi. The sign
 
 ## Open after 14 Dec 2026
 
-1. **Google subscription import: your keys.** The feature is built and hidden. Follow Part 1 of `GOOGLE-IMPORT.md` (about 10 minutes in your Google Cloud project), save the two values in `~/.config/ambrus-curator/secrets.env`, and say "Google keys saved". I could not check Google's console myself, so a menu name there can differ slightly from the steps.
+1. **Google subscription import: press the button once.** Keys are in place and the import is switched on (14 Dec 2026). Open Settings, Channels, "Import my YouTube subscriptions", pick your account and allow it. Google shows a "Google hasn't verified this app" screen in testing mode: press Continue. Other people can use the button only after you add them as test users in your Google project (Audience), or after Google's review (Part 2 of `GOOGLE-IMPORT.md`). The key file Google downloaded to your Downloads folder (`client_secret_….json`) holds the secret in plain text and can be deleted.
 2. **Reddit rundown: closed.** Reddit's public feeds answered "Not Found" to every form I tried on 14 Dec 2026, and Reddit gives new apps no API access. Focus Feed keeps the links.
