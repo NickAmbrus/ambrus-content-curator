@@ -14,6 +14,9 @@ A scheduled, algorithm-free digest of the YouTube channels you choose. It arrive
 - A digest is a frozen list split into short pages. The last page says "You're done". There is no infinite scroll and nothing loads by itself.
 - Videos play in YouTube's own embedded player with the app's control bar underneath: one-press speed buttons, and the video's chapters when its description lists them. Nothing autoplays, and when a video ends the app shows its own end card with no suggestions.
 - A small, clearly labelled share of suggestions comes from channels that your channels feature and from topics you pick. One setting turns it off.
+- Playlists inside the app: "Watch later", "Liked videos" and lists you name. "Add to playlist" sits under the player. They are stored in the app and never touch playlists on YouTube.
+- A goal "Check on a specific creator" that opens Search.
+- Focus Feed (Reddit links) is off until switched on in Settings, Advanced options.
 - Optional: a daily time limit, hiding Shorts, two goals you write yourself, YouTube search (matching channels and the top 12 videos, then on to YouTube), channel pages inside the app, and Focus Feed, a separate page with one link per subreddit you pick.
 - A digest can be rebuilt on request after you change channels or settings. The daily time limit is unaffected.
 - It installs to a phone's home screen and announces a digest by notification or email.

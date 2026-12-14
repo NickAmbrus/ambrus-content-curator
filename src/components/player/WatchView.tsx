@@ -40,6 +40,7 @@ export function WatchView({
   notice,
   chapters,
   description,
+  extra,
 }: {
   videoId: string;
   title: string;
@@ -53,6 +54,8 @@ export function WatchView({
   chapters?: Chapter[] | null;
   /** The video's own description. Shown folded, so links in it are within reach. */
   description?: string | null;
+  /** Shown right under the title line. Used for "Add to playlist". */
+  extra?: ReactNode;
 }) {
   const meta = [sourceTitle, publishedAt ? timeAgo(publishedAt, now) : null, formatDuration(durationSeconds)]
     .filter(Boolean)
@@ -63,6 +66,7 @@ export function WatchView({
       <Player videoId={videoId} title={title} backHref={backHref} backLabel={backLabel} chapters={chapters}>
         <h1 className="mt-5 text-xl font-semibold leading-snug">{title}</h1>
         <p className="mt-1 text-sm text-muted">{meta}</p>
+        {extra}
         {description && description.trim() ? (
           <details className="mt-3 rounded-xl border border-line bg-surface">
             <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 text-sm font-medium">

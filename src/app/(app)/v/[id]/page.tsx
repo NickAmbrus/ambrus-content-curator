@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TimeUp } from "@/components/app/TimeUp";
 import { UsageTracker } from "@/components/app/UsageTracker";
+import { PlaylistButton } from "@/components/player/PlaylistButton";
 import { WatchView } from "@/components/player/WatchView";
 import { PageShell } from "@/components/ui";
 import type { Chapter } from "@/core/types";
@@ -63,6 +64,20 @@ export default async function SearchWatchPage({
         now={now}
         chapters={item.chapters as unknown as Chapter[] | null}
         description={item.description}
+        extra={
+          <PlaylistButton
+            userId={profile.user_id}
+            video={{
+              id: item.external_id,
+              title: item.title,
+              channel: item.sources?.title ?? "",
+              publishedAt: item.published_at,
+              duration: item.duration_seconds,
+              description: item.description,
+              chapters: item.chapters as unknown as Chapter[] | null,
+            }}
+          />
+        }
       />
     </PageShell>
   );

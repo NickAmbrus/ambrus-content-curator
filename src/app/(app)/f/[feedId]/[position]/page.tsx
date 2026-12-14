@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TimeUp } from "@/components/app/TimeUp";
 import { UsageTracker } from "@/components/app/UsageTracker";
+import { PlaylistButton } from "@/components/player/PlaylistButton";
 import { WatchView } from "@/components/player/WatchView";
 import { PageShell } from "@/components/ui";
 import { getBudget } from "@/lib/digest";
@@ -58,6 +59,20 @@ export default async function WatchPage({ params }: { params: Promise<{ feedId: 
         chapters={item.chapters}
         description={item.description}
         notice={why ? <p className="mb-3 text-sm text-muted">{why}</p> : undefined}
+        extra={
+          <PlaylistButton
+            userId={profile.user_id}
+            video={{
+              id: item.externalId,
+              title: item.title,
+              channel: item.sourceTitle,
+              publishedAt: item.publishedAt,
+              duration: item.durationSeconds,
+              description: item.description ?? null,
+              chapters: item.chapters ?? null,
+            }}
+          />
+        }
       />
     </PageShell>
   );

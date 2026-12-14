@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { FeedCardItem } from "@/adapters/types";
 import { thumbnailUrl } from "@/adapters/youtube";
 import { LinkCover } from "@/components/ui/pending";
@@ -8,10 +9,13 @@ export function VideoCard({
   item,
   now,
   topicLabels,
+  after,
 }: {
   item: FeedCardItem;
   now: Date;
   topicLabels?: Record<string, string>;
+  /** Shown under the card, inside the same list row. Used for "Remove" on a playlist page. */
+  after?: ReactNode;
 }) {
   const duration = formatDuration(item.durationSeconds);
   const why = reasonLabel(item.reason, topicLabels);
@@ -51,6 +55,7 @@ export function VideoCard({
           {why ? <span className="mt-1.5 block text-xs text-muted">{why}</span> : null}
         </span>
       </Link>
+      {after}
     </li>
   );
 }

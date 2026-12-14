@@ -408,6 +408,79 @@ export type Database = {
         }
         Relationships: []
       }
+      playlist_items: {
+        Row: {
+          added_at: string
+          channel_title: string
+          chapters: Json | null
+          description: string | null
+          duration_seconds: number | null
+          playlist_id: string
+          published_at: string | null
+          title: string
+          user_id: string
+          video_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          channel_title?: string
+          chapters?: Json | null
+          description?: string | null
+          duration_seconds?: number | null
+          playlist_id: string
+          published_at?: string | null
+          title: string
+          user_id: string
+          video_id: string
+        }
+        Update: {
+          added_at?: string
+          channel_title?: string
+          chapters?: Json | null
+          description?: string | null
+          duration_seconds?: number | null
+          playlist_id?: string
+          published_at?: string | null
+          title?: string
+          user_id?: string
+          video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "playlist_items_playlist_id_fkey"
+            columns: ["playlist_id"]
+            isOneToOne: false
+            referencedRelation: "playlists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      playlists: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind?: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string

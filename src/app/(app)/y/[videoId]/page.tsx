@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { TimeUp } from "@/components/app/TimeUp";
 import { UsageTracker } from "@/components/app/UsageTracker";
+import { PlaylistButton } from "@/components/player/PlaylistButton";
 import { WatchView } from "@/components/player/WatchView";
 import { PageShell } from "@/components/ui";
 import { type ChannelView, isChannelId, normalizeQuery, type SearchResult } from "@/core/search";
@@ -66,6 +67,12 @@ export default async function YoutubeWatchPage({
         now={now}
         chapters={video.chapters}
         description={video.description}
+        extra={
+          <PlaylistButton
+            userId={profile.user_id}
+            video={{ id: video.id, title: video.title, channel: video.channel, publishedAt: video.publishedAt, duration: video.duration, description: video.description, chapters: video.chapters }}
+          />
+        }
       />
     </PageShell>
   );

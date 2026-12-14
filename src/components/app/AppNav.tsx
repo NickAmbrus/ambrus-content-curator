@@ -7,6 +7,7 @@ import { LinkSpinner } from "@/components/ui/pending";
 const TABS = [
   { href: "/home", label: "Curator", match: (p: string) => p.startsWith("/home") || p.startsWith("/f/") || p.startsWith("/onboarding") },
   { href: "/search", label: "Search", match: (p: string) => p.startsWith("/search") || p.startsWith("/v/") || p.startsWith("/y/") || p.startsWith("/c/") },
+  { href: "/playlists", label: "Playlists", match: (p: string) => p.startsWith("/playlists") },
   { href: "/focus", label: "Focus Feed", match: (p: string) => p.startsWith("/focus") },
 ];
 
@@ -17,7 +18,7 @@ export function AppNav({ focus = false }: { focus?: boolean }) {
   return (
     <header className="border-b border-line">
       <div className="mx-auto flex min-h-14 w-full max-w-3xl items-center justify-between gap-2 px-2 pt-[env(safe-area-inset-top)] sm:px-4">
-        <nav className="flex items-center gap-1" aria-label="Parts of the app">
+        <nav className="flex min-w-0 items-center gap-1 overflow-x-auto" aria-label="Parts of the app">
           {TABS.filter((t) => focus || t.href !== "/focus").map((t) => {
             const active = t.match(path);
             return (
