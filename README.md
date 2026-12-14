@@ -186,3 +186,7 @@ This is an independent project. It is not affiliated with or endorsed by YouTube
 ## Optional: a support link
 
 Set `NEXT_PUBLIC_DONATE_URL` to an https address and a quiet "Support this project" link appears in Settings, the site footer and the digest email. It leads to the `/support` page, which has the Donate button. Leave it unset and nothing is shown.
+
+## Optional: import subscriptions through Google
+
+A button that reads a person's YouTube subscriptions once and follows those channels. It needs your own Google sign-in keys and stays hidden without them. Setup: [GOOGLE-IMPORT.md](GOOGLE-IMPORT.md).

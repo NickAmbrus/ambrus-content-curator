@@ -1,6 +1,7 @@
 import { TimeField } from "@/components/app/TimeField";
 import { addSchedule, removeChannel, removeSchedule, saveTimes } from "@/app/(app)/actions";
 import { Field, Input, ToggleRow } from "@/components/ui";
+import { buttonClass } from "@/components/ui/button-class";
 import { RowSubmit, SubmitButton } from "@/components/ui/pending";
 import type { Profile } from "@/lib/supabase/server";
 import { AddChannelsForm } from "./AddChannelsForm";
@@ -14,9 +15,30 @@ export interface FollowedChannel {
   handle: string | null;
 }
 
-export function ChannelsSection({ channels, back }: { channels: FollowedChannel[]; back: string }) {
+export function ChannelsSection({
+  channels,
+  back,
+  googleImport,
+}: {
+  channels: FollowedChannel[];
+  back: string;
+  /** Set when this copy of the app can import subscriptions through Google: which page to return to. */
+  googleImport?: "settings" | "onboarding";
+}) {
   return (
     <div className="flex flex-col gap-5">
+      {googleImport ? (
+        <div className="rounded-xl border border-line bg-surface p-4">
+          {/* A plain link on purpose: it leaves the app for Google's own page. */}
+          <a href={`/api/google/start?back=${googleImport}`} className={buttonClass("secondary", true)}>
+            Import my YouTube subscriptions
+          </a>
+          <p className="mt-2 text-sm text-muted">
+            Google asks you to let the app see your YouTube account. The app reads your list of subscriptions once, follows up to 150 of those
+            channels, and gives the permission back right away.
+          </p>
+        </div>
+      ) : null}
       <AddChannelsForm startOpen={channels.length === 0} />
       {channels.length > 0 ? (
         <details className="rounded-xl border border-line bg-surface" open={channels.length <= 8}>

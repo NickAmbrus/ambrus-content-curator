@@ -24,19 +24,24 @@ export class YouTubeApiError extends Error {
 
 const BASE = "https://www.googleapis.com/youtube/v3/";
 
+/**
+ * `auth` is the app's own API key, or `{ bearer }` with a person's Google access
+ * token for the one call that reads their own subscriptions.
+ */
 export async function ytGet(
-  resource: "videos" | "channels" | "playlistItems" | "channelSections" | "search",
+  resource: "videos" | "channels" | "playlistItems" | "channelSections" | "search" | "subscriptions",
   params: Record<string, string | number | boolean>,
-  apiKey: string | undefined,
+  auth: string | undefined | { bearer: string },
   timeoutMs = 10_000,
 ): Promise<Json> {
-  if (!apiKey) throw new YouTubeApiError(0, "missingKey", "YOUTUBE_API_KEY is not set");
+  if (!auth) throw new YouTubeApiError(0, "missingKey", "YOUTUBE_API_KEY is not set");
+  const authHeader: Record<string, string> = typeof auth === "string" ? { "x-goog-api-key": auth } : { authorization: `Bearer ${auth.bearer}` };
   const url = new URL(resource, BASE);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
   let res: Response;
   try {
     res = await fetch(url, {
-      headers: { "x-goog-api-key": apiKey, accept: "application/json" },
+      headers: { ...authHeader, accept: "application/json" },
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (e) {

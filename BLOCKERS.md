@@ -47,3 +47,9 @@ Nothing here stops the app from working. Each point needs a decision or a step f
 ### Donation account (13 Dec 2026, evening). Done
 
 Nick asked me to choose and set up the donation service. Choice: Ko-fi. The sign-up page is open in his browser. His steps, which I may not do for him: create the account (password or the Google button, and accepting Ko-fi's terms), and connect PayPal or Stripe for payouts. After that he sends the page address (for example ko-fi.com/nickambrus). Then I set `NEXT_PUBLIC_DONATE_URL` on Vercel, redeploy, and check `/support` and the three links.
+
+
+## Open after 14 Dec 2026
+
+1. **Google subscription import: your keys.** The feature is built and hidden. Follow Part 1 of `GOOGLE-IMPORT.md` (about 10 minutes in your Google Cloud project), save the two values in `~/.config/ambrus-curator/secrets.env`, and say "Google keys saved". I could not check Google's console myself, so a menu name there can differ slightly from the steps.
+2. **Reddit rundown: closed.** Reddit's public feeds answered "Not Found" to every form I tried on 14 Dec 2026, and Reddit gives new apps no API access. Focus Feed keeps the links.

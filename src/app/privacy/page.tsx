@@ -4,6 +4,7 @@ import { Prose } from "@/components/Prose";
 import { HeaderLink, SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { PageShell, PageTitle } from "@/components/ui";
 
+import { googleConfigured } from "@/lib/google";
 export const metadata: Metadata = { title: "Privacy" };
 
 const CONTACT = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
@@ -54,8 +55,24 @@ export default function PrivacyPage() {
             <a href={GOOGLE_PRIVACY_URL} rel="noopener">
               Google Privacy Policy
             </a>
-            . The app does not ask for access to your YouTube or Google account.
+            . {googleConfigured() ? "The app asks for access to your YouTube account only when you press the import button described below." : "The app does not ask for access to your YouTube or Google account."}
           </p>
+          {googleConfigured() ? (
+            <p>
+              If you press &quot;Import my YouTube subscriptions&quot;, Google asks you to let the app see your YouTube account. The app
+              uses that permission once, to read the list of channels you are subscribed to, and follows those channels for you here. It
+              reads nothing else, changes nothing in your YouTube account, keeps no Google token, and gives the permission back to
+              Google as soon as the list is read. You can also remove the app&apos;s access yourself at any time on{" "}
+              <a href="https://security.google.com/settings/security/permissions" rel="noopener">
+                Google&apos;s page for third-party access
+              </a>
+              . The app&apos;s use of information received from Google APIs adheres to the{" "}
+              <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">
+                Google API Services User Data Policy
+              </a>
+              , including the Limited Use requirements.
+            </p>
+          ) : null}
           <p>
             When you search, the app&apos;s server sends your search words to YouTube. YouTube sees the words and the app, and
             does not see who searched. The app keeps the words and YouTube&apos;s answer for up to 7 days so the same search is

@@ -16,3 +16,6 @@ verify_jwt = false
 
 [functions.search-youtube]
 verify_jwt = false
+
+[functions.import-subscriptions]
+verify_jwt = false

@@ -10,7 +10,9 @@ import { TimezoneSelect } from "@/components/app/TimezoneSelect";
 import { Card, Field, Input, LinkButton, Notice, PageShell, PageTitle, Select, ToggleRow } from "@/components/ui";
 import { RowSubmit, SubmitButton } from "@/components/ui/pending";
 import { CUSTOM_LABEL, goalChoices, isCustomMode, isFeedMode, readCustomGoals } from "@/core/modes";
+import { importMessage } from "@/core/google-text";
 import { DONATE_URL } from "@/lib/env";
+import { googleImportOn } from "@/lib/google";
 import { createAdminClient, createClient, requireOnboarded } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -61,7 +63,8 @@ export default async function SettingsPage({
   // The fields remount when the saved values change, so they always show what is stored.
   const stamp = JSON.stringify([profile, [...chosen].sort()]);
   const trendingAvailable = trendingConfig?.value === true;
-  const flash = typeof sp.ok === "string" ? OK[sp.ok] : typeof sp.err === "string" ? ERR[sp.err] : undefined;
+  const flash = importMessage(sp) ?? (typeof sp.ok === "string" ? OK[sp.ok] : typeof sp.err === "string" ? ERR[sp.err] : undefined);
+  const googleImport = await googleImportOn();
   const mode = isFeedMode(profile.feed_mode) ? profile.feed_mode : "all";
   const goals = goalChoices(profile.custom_modes, profile.hidden_modes);
   const editing = typeof sp.edit === "string" && isCustomMode(sp.edit) ? sp.edit : null;
@@ -78,7 +81,7 @@ export default async function SettingsPage({
       ) : null}
 
       <Section id="channels" title="Channels" intro="Your digests contain videos from these channels. Adding and removing applies at once.">
-        <ChannelsSection channels={channels} back="/settings#channels" />
+        <ChannelsSection channels={channels} back="/settings#channels" googleImport={googleImport ? "settings" : undefined} />
       </Section>
 
       <Section id="times" title="Digest times" intro="Up to three times a day. New videos wait until the next one.">

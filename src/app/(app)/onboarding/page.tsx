@@ -8,6 +8,8 @@ import { LinkButton, Notice, PageShell, PageTitle, SectionTitle, ToggleRow } fro
 import { SubmitButton } from "@/components/ui/pending";
 import { createClient, getProfile, requireUser } from "@/lib/supabase/server";
 
+import { importMessage } from "@/core/google-text";
+import { googleImportOn } from "@/lib/google";
 export const metadata: Metadata = { title: "Set up" };
 
 const ERRORS: Record<string, string> = {
@@ -30,7 +32,8 @@ export default async function OnboardingPage({
   const user = await requireUser();
   const profile = await getProfile();
   const supabase = await createClient();
-  const error = typeof sp.err === "string" ? ERRORS[sp.err] : undefined;
+  const error = importMessage(sp) ?? (typeof sp.err === "string" ? ERRORS[sp.err] : undefined);
+  const googleImport = await googleImportOn();
 
   const [{ data: follows }, { data: schedules }] = await Promise.all([
     supabase.from("follows").select("created_at, sources(id, title, handle)").eq("user_id", user.id).order("created_at"),
@@ -76,7 +79,7 @@ export default async function OnboardingPage({
           <PageTitle sub="Only these channels appear in your digests. You can change them any time.">
             Which channels do you want to hear from?
           </PageTitle>
-          <ChannelsSection channels={channels} back="/onboarding?step=1" />
+          <ChannelsSection channels={channels} back="/onboarding?step=1" googleImport={googleImport ? "onboarding" : undefined} />
           <div className="mt-8">
             <LinkButton href="/onboarding?step=2" full>
               {channels.length > 0 ? "Next: choose your time" : "Skip for now"}
