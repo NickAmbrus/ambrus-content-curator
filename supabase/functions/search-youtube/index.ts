@@ -2,7 +2,7 @@
 // One new search costs 100 units of YouTube's daily allowance plus 1 for the details.
 // A stored answer younger than a day is returned for free.
 import { adminClient, capFrom, getConfig, json, reserveQuota } from "../_shared/admin.ts";
-import { KEEP_DAYS, normalizeQuery, REUSE_HOURS, SEARCH_FETCH, searchIds, shapeResults, USER_DAILY } from "../_shared/search.ts";
+import { KEEP_DAYS, normalizeQuery, REUSE_HOURS, SEARCH_FETCH, searchIds, shapeChannels, shapeResults, USER_DAILY } from "../_shared/search.ts";
 import { describeError, YouTubeApiError, ytGet } from "../_shared/youtube_api.ts";
 
 const TEXT = {
@@ -34,14 +34,14 @@ Deno.serve(async (req) => {
     const q = normalizeQuery((payload as { q?: unknown } | null)?.q);
     if (!q) return fail(400, "failed", TEXT.empty);
 
-    const { data: stored } = await admin.from("search_cache").select("results, fetched_at").eq("query", q).maybeSingle();
+    const { data: stored } = await admin.from("search_cache").select("results, channels, fetched_at").eq("query", q).maybeSingle();
     if (stored && Date.now() - Date.parse(stored.fetched_at) < REUSE_HOURS * 3_600_000) {
-      return json({ ok: true, stored: true, results: stored.results });
+      return json({ ok: true, stored: true, results: stored.results, channels: stored.channels ?? [] });
     }
 
     const { data: allowed } = await admin.rpc("hit_rate_limit", { p_key: `ytsearch:${userId}`, p_window_seconds: 86_400, p_max: USER_DAILY });
     // At a limit, an older stored answer is better than none.
-    const older = stored ? json({ ok: true, stored: true, results: stored.results }) : null;
+    const older = stored ? json({ ok: true, stored: true, results: stored.results, channels: stored.channels ?? [] }) : null;
     if (allowed === false) return older ?? fail(429, "limit", TEXT.userLimit);
 
     const config = await getConfig(admin, ["search_daily_cap", "general_daily_cap"]);
@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
 
     let searchBody: unknown;
     try {
-      searchBody = await ytGet("search", { part: "snippet", q, type: "video", videoEmbeddable: "true", safeSearch: "moderate", maxResults: SEARCH_FETCH }, Deno.env.get("YOUTUBE_API_KEY"));
+      searchBody = await ytGet("search", { part: "snippet", q, type: "video,channel", safeSearch: "moderate", maxResults: SEARCH_FETCH }, Deno.env.get("YOUTUBE_API_KEY"));
     } catch (e) {
       console.error(`search-youtube: ${describeError(e)}`);
       if (e instanceof YouTubeApiError && e.reason === "quotaExceeded") return fail(503, "limit", TEXT.quota);
@@ -68,10 +68,11 @@ Deno.serve(async (req) => {
     }
 
     const results = shapeResults(searchBody, videosBody);
-    const { error: saveError } = await admin.from("search_cache").upsert({ query: q, results, fetched_at: new Date().toISOString() });
+    const channels = shapeChannels(searchBody);
+    const { error: saveError } = await admin.from("search_cache").upsert({ query: q, results, channels, fetched_at: new Date().toISOString() });
     if (saveError) console.error(`search_cache save: ${saveError.message}`);
     await admin.from("search_cache").delete().lt("fetched_at", new Date(Date.now() - KEEP_DAYS * 86_400_000).toISOString());
-    return json({ ok: true, stored: false, results });
+    return json({ ok: true, stored: false, results, channels });
   } catch (e) {
     console.error(`search-youtube failed: ${describeError(e)}`);
     return fail(500, "failed", TEXT.failed);

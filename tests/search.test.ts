@@ -47,3 +47,30 @@ describe("search", () => {
     expect(youtubeSearchUrl("alex hormozi & co")).toBe("https://www.youtube.com/results?search_query=alex%20hormozi%20%26%20co");
   });
 });
+
+import { channelVideos, isChannelId, subscribersLabel, youtubeChannelUrl } from "@/core/search";
+
+describe("channel page", () => {
+  it("shows the 12 newest videos and leaves Shorts out for people who hide them", () => {
+    const videos = Array.from({ length: 30 }, (_, i) => video(i, i < 3));
+    expect(channelVideos(videos, false)).toHaveLength(12);
+    expect(channelVideos(videos, false)[0].title).toBe("Video 0");
+    expect(channelVideos(videos, true)[0].title).toBe("Video 3");
+  });
+
+  it("writes subscriber numbers in plain words", () => {
+    expect(subscribersLabel(1)).toBe("1 subscriber");
+    expect(subscribersLabel(950)).toBe("950 subscribers");
+    expect(subscribersLabel(12_300)).toBe("12 thousand subscribers");
+    expect(subscribersLabel(1_500)).toBe("1.5 thousand subscribers");
+    expect(subscribersLabel(2_400_000)).toBe("2.4 million subscribers");
+    expect(subscribersLabel(null)).toBeNull();
+  });
+
+  it("knows a channel id and its YouTube address", () => {
+    const id = `UC${"a".repeat(22)}`;
+    expect(isChannelId(id)).toBe(true);
+    expect(isChannelId("UCshort")).toBe(false);
+    expect(youtubeChannelUrl(id)).toBe(`https://www.youtube.com/channel/${id}`);
+  });
+});

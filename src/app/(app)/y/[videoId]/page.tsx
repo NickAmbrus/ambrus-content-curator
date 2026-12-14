@@ -4,7 +4,7 @@ import { TimeUp } from "@/components/app/TimeUp";
 import { UsageTracker } from "@/components/app/UsageTracker";
 import { WatchView } from "@/components/player/WatchView";
 import { PageShell } from "@/components/ui";
-import { normalizeQuery, type SearchResult } from "@/core/search";
+import { type ChannelView, isChannelId, normalizeQuery, type SearchResult } from "@/core/search";
 import { getBudget } from "@/lib/digest";
 import { createAdminClient, createClient, requireOnboarded } from "@/lib/supabase/server";
 
@@ -22,14 +22,23 @@ export default async function YoutubeWatchPage({
   const sp = await searchParams;
   const typed = (typeof sp.q === "string" ? sp.q : "").replace(/\s+/g, " ").trim().slice(0, 80);
   const p = Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10);
-  const back = typed ? `/search?q=${encodeURIComponent(typed)}${p > 1 ? `&p=${p}` : ""}` : "/search";
+  const channelId = isChannelId(sp.c) ? sp.c : null;
+  const searchHref = typed ? `/search?q=${encodeURIComponent(typed)}${p > 1 ? `&p=${p}` : ""}` : "/search";
+  const back = channelId ? `/c/${channelId}${typed ? `?q=${encodeURIComponent(typed)}` : ""}` : searchHref;
   const { profile } = await requireOnboarded();
   const q = normalizeQuery(typed);
-  if (!q || !/^[\w-]{11}$/.test(videoId)) redirect("/search");
+  if (!/^[\w-]{11}$/.test(videoId) || (!channelId && !q)) redirect("/search");
 
-  const { data: stored } = await createAdminClient().from("search_cache").select("results").eq("query", q).maybeSingle();
-  const video = ((stored?.results ?? []) as unknown as SearchResult[]).find((r) => r.id === videoId);
-  // The stored answer is gone after a week. The search page fetches it again.
+  // The video's details come from the stored answer it was opened from: a channel page or a search.
+  // Stored answers are gone after a week. The page it came from fetches them again.
+  let video: SearchResult | undefined;
+  if (channelId) {
+    const { data: stored } = await createAdminClient().from("channel_cache").select("data").eq("channel_id", channelId).maybeSingle();
+    video = ((stored?.data as unknown as ChannelView | null)?.videos ?? []).find((r) => r.id === videoId);
+  } else {
+    const { data: stored } = await createAdminClient().from("search_cache").select("results").eq("query", q).maybeSingle();
+    video = ((stored?.results ?? []) as unknown as SearchResult[]).find((r) => r.id === videoId);
+  }
   if (!video) redirect(back);
 
   const supabase = await createClient();
@@ -53,7 +62,7 @@ export default async function YoutubeWatchPage({
         publishedAt={video.publishedAt}
         durationSeconds={video.duration}
         backHref={back}
-        backLabel="Back to the search"
+        backLabel={channelId ? "Back to the channel" : "Back to the search"}
         now={now}
         chapters={video.chapters}
         description={video.description}

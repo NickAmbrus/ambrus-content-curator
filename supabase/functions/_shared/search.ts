@@ -6,7 +6,7 @@ import { type Chapter, videoFacts } from "./video.ts";
 type Json = any;
 
 /** How many videos one search asks YouTube for. The price is the same for 1 or 50. */
-export const SEARCH_FETCH = 25;
+export const SEARCH_FETCH = 30;
 /** A stored answer is reused for this long. */
 export const REUSE_HOURS = 24;
 /** Stored answers are deleted after this many days. */
@@ -74,4 +74,88 @@ export function shapeResults(searchBody: Json, videosBody: Json | null): SearchR
     });
   }
   return out;
+}
+
+/** A channel in a search answer. */
+export interface SearchChannel {
+  id: string;
+  title: string;
+  description: string;
+  thumbnail: string | null;
+}
+
+const CHANNEL_ID = /^UC[\w-]{22}$/;
+export function isChannelId(value: unknown): value is string {
+  return typeof value === "string" && CHANNEL_ID.test(value);
+}
+
+/** The channels of a search.list answer, in YouTube's order. */
+export function shapeChannels(searchBody: Json, max = 5): SearchChannel[] {
+  const out: SearchChannel[] = [];
+  for (const item of searchBody?.items ?? []) {
+    const id = item?.id?.channelId;
+    if (!isChannelId(id) || item?.id?.videoId || out.some((c) => c.id === id)) continue;
+    const sn = item?.snippet ?? {};
+    const title = decodeEntities(String(sn.title ?? "")).trim().slice(0, 200);
+    if (!title) continue;
+    out.push({
+      id,
+      title,
+      description: decodeEntities(String(sn.description ?? "")).trim().slice(0, 300),
+      thumbnail: sn.thumbnails?.medium?.url ?? sn.thumbnails?.default?.url ?? null,
+    });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** What a channel page shows about the channel itself. */
+export interface ChannelAbout {
+  id: string;
+  title: string;
+  handle: string | null;
+  thumbnail: string | null;
+  description: string;
+  /** Null when the channel hides the number. */
+  subscribers: number | null;
+  uploads: string | null;
+}
+
+/** Turn one channels.list resource (snippet, contentDetails, statistics) into the channel page's header. */
+export function channelAbout(resource: Json): ChannelAbout | null {
+  const id = resource?.id;
+  if (!isChannelId(id)) return null;
+  const sn = resource?.snippet ?? {};
+  const st = resource?.statistics ?? {};
+  const subs = Number(st.subscriberCount);
+  const uploads = resource?.contentDetails?.relatedPlaylists?.uploads;
+  const handle = typeof sn.customUrl === "string" && sn.customUrl.trim() ? sn.customUrl.trim() : null;
+  return {
+    id,
+    title: decodeEntities(String(sn.title ?? "")).trim().slice(0, 200) || handle || id,
+    handle,
+    thumbnail: sn.thumbnails?.medium?.url ?? sn.thumbnails?.default?.url ?? null,
+    description: typeof sn.description === "string" ? sn.description.trim().slice(0, 3000) : "",
+    subscribers: st.hiddenSubscriberCount === true || !Number.isFinite(subs) ? null : subs,
+    uploads: typeof uploads === "string" && uploads ? uploads : null,
+  };
+}
+
+/** A playlistItems.list answer in the shape `shapeResults` reads, newest first as YouTube lists uploads. */
+export function uploadsAsSearch(playlistBody: Json): Json {
+  const items = [];
+  for (const it of playlistBody?.items ?? []) {
+    const videoId = it?.contentDetails?.videoId;
+    if (typeof videoId !== "string") continue;
+    items.push({
+      id: { videoId },
+      snippet: {
+        title: it?.snippet?.title,
+        channelTitle: it?.snippet?.videoOwnerChannelTitle ?? it?.snippet?.channelTitle,
+        publishedAt: it?.contentDetails?.videoPublishedAt ?? it?.snippet?.publishedAt,
+        liveBroadcastContent: "none",
+      },
+    });
+  }
+  return { items };
 }

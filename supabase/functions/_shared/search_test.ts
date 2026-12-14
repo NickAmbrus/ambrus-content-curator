@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { normalizeQuery, searchIds, shapeResults } from "./search.ts";
+import { channelAbout, normalizeQuery, searchIds, shapeChannels, shapeResults, uploadsAsSearch } from "./search.ts";
 
 const hit = (id: string, title = "T", live = "none") => ({ id: { videoId: id }, snippet: { title, channelTitle: "Ch", publishedAt: "2026-12-01T00:00:00Z", liveBroadcastContent: live } });
 const video = (id: string, over: Record<string, unknown> = {}) => ({
@@ -43,4 +43,39 @@ Deno.test("shapeResults works from the search answer alone and decodes titles", 
   assertEquals(out.length, 1);
   assertEquals(out[0].title, "Tom & Jerry's");
   assertEquals(out[0].duration, null);
+});
+
+const CH = "UC" + "a".repeat(22);
+
+Deno.test("shapeChannels reads the channels of a mixed answer and skips videos", () => {
+  const body = {
+    items: [
+      hit("aaaaaaaaaaa"),
+      { id: { kind: "youtube#channel", channelId: CH }, snippet: { title: "Alex &amp; Co", description: "About us", thumbnails: { medium: { url: "https://yt3.ggpht.com/x" } } } },
+      { id: { kind: "youtube#channel", channelId: CH }, snippet: { title: "Again" } },
+      { id: { kind: "youtube#channel", channelId: "nope" }, snippet: { title: "Bad id" } },
+    ],
+  };
+  assertEquals(shapeChannels(body), [{ id: CH, title: "Alex & Co", description: "About us", thumbnail: "https://yt3.ggpht.com/x" }]);
+  assertEquals(searchIds(body), ["aaaaaaaaaaa"]);
+});
+
+Deno.test("channelAbout reads name, handle, picture, about text and subscribers", () => {
+  const about = channelAbout({
+    id: CH,
+    snippet: { title: "Channel", customUrl: "@channel", description: " Hello ", thumbnails: { default: { url: "https://yt3.ggpht.com/d" } } },
+    statistics: { subscriberCount: "12300", hiddenSubscriberCount: false },
+    contentDetails: { relatedPlaylists: { uploads: "UUxyz" } },
+  });
+  assertEquals(about, { id: CH, title: "Channel", handle: "@channel", thumbnail: "https://yt3.ggpht.com/d", description: "Hello", subscribers: 12300, uploads: "UUxyz" });
+  assertEquals(channelAbout({ id: CH, snippet: { title: "C" }, statistics: { hiddenSubscriberCount: true, subscriberCount: "5" } })?.subscribers, null);
+  assertEquals(channelAbout({ id: "nope" }), null);
+});
+
+Deno.test("uploadsAsSearch lets a channel's uploads go through shapeResults", () => {
+  const uploads = { items: [{ contentDetails: { videoId: "aaaaaaaaaaa", videoPublishedAt: "2026-12-01T00:00:00Z" }, snippet: { title: "From list", videoOwnerChannelTitle: "Owner" } }] };
+  const plain = shapeResults(uploadsAsSearch(uploads), null);
+  assertEquals(plain.map((r) => [r.id, r.title, r.channel]), [["aaaaaaaaaaa", "From list", "Owner"]]);
+  const full = shapeResults(uploadsAsSearch(uploads), { items: [video("aaaaaaaaaaa")] });
+  assertEquals(full[0].duration, 725);
 });

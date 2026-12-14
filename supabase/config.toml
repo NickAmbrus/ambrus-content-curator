@@ -19,3 +19,6 @@ verify_jwt = false
 
 [functions.import-subscriptions]
 verify_jwt = false
+
+[functions.channel-view]
+verify_jwt = false

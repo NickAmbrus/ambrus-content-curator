@@ -1,8 +1,8 @@
-import type { SearchResult } from "@/core/search";
+import type { ChannelView, SearchChannel, SearchResult } from "@/core/search";
 import type { Db } from "./supabase/server";
 
 export type YoutubeSearch =
-  | { ok: true; results: SearchResult[] }
+  | { ok: true; results: SearchResult[]; channels: SearchChannel[] }
   | { ok: false; reason: "limit" | "signin" | "failed"; message: string };
 
 /**
@@ -23,11 +23,36 @@ export async function youtubeSearch(supabase: Db, q: string): Promise<YoutubeSea
       signal: AbortSignal.timeout(20_000),
       cache: "no-store",
     });
-    const body = (await res.json().catch(() => null)) as { ok?: boolean; reason?: string; error?: string; results?: SearchResult[] } | null;
-    if (body?.ok && Array.isArray(body.results)) return { ok: true, results: body.results };
+    const body = (await res.json().catch(() => null)) as { ok?: boolean; reason?: string; error?: string; results?: SearchResult[]; channels?: SearchChannel[] } | null;
+    if (body?.ok && Array.isArray(body.results)) return { ok: true, results: body.results, channels: Array.isArray(body.channels) ? body.channels : [] };
     const reason = body?.reason === "limit" || body?.reason === "signin" ? body.reason : "failed";
     return { ok: false, reason, message: body?.error ?? "The search did not work. Please try again." };
   } catch {
     return { ok: false, reason: "failed", message: "YouTube did not answer in time. Please try again." };
+  }
+}
+
+export type ChannelAnswer = ({ ok: true } & ChannelView) | { ok: false; reason: "limit" | "signin" | "notfound" | "failed" };
+
+/** Ask the server function for a channel page. It answers from its store when the channel was opened in the last day. */
+export async function channelView(supabase: Db, channelId: string): Promise<ChannelAnswer> {
+  const { data: session } = await supabase.auth.getSession();
+  const token = session.session?.access_token;
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!token || !base) return { ok: false, reason: "signin" };
+  try {
+    const res = await fetch(`${base}/functions/v1/channel-view`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ channel_id: channelId }),
+      signal: AbortSignal.timeout(25_000),
+      cache: "no-store",
+    });
+    const body = (await res.json().catch(() => null)) as ({ ok?: boolean; reason?: string } & Partial<ChannelView>) | null;
+    if (body?.ok && body.channel && Array.isArray(body.videos)) return { ok: true, channel: body.channel, videos: body.videos };
+    const reason = body?.reason === "limit" || body?.reason === "signin" || body?.reason === "notfound" ? body.reason : "failed";
+    return { ok: false, reason };
+  } catch {
+    return { ok: false, reason: "failed" };
   }
 }

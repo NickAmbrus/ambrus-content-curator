@@ -78,6 +78,11 @@ export default function PrivacyPage() {
             does not see who searched. The app keeps the words and YouTube&apos;s answer for up to 7 days so the same search is
             not asked twice. They are stored without a link to your account.
           </p>
+          <p>
+            When you open a channel inside the app, the app&apos;s server asks YouTube for that channel&apos;s name, picture,
+            description and newest videos. YouTube sees the channel and the app, and does not see who opened it. The answer is
+            kept for up to 7 days without a link to your account.
+          </p>
           <p>Information about videos and channels that came from YouTube is refreshed or deleted within 30 days.</p>
 
           <h2>Services that process data for the app</h2>

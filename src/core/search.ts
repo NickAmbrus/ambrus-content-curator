@@ -12,6 +12,54 @@ export interface SearchResult {
   chapters: Chapter[] | null;
 }
 
+/** A channel in a search answer. */
+export interface SearchChannel {
+  id: string;
+  title: string;
+  description: string;
+  thumbnail: string | null;
+}
+
+/** What a channel page shows: the channel itself and its newest videos. */
+export interface ChannelView {
+  channel: {
+    id: string;
+    title: string;
+    handle: string | null;
+    thumbnail: string | null;
+    description: string;
+    subscribers: number | null;
+  };
+  videos: SearchResult[];
+}
+
+/** Channels shown above the videos of a search. */
+export const SEARCH_CHANNELS = 3;
+/** Videos shown on a channel page. */
+export const CHANNEL_VIDEOS = 12;
+
+export function isChannelId(value: unknown): value is string {
+  return typeof value === "string" && /^UC[\w-]{22}$/.test(value);
+}
+
+/** The newest videos of a channel page. Shorts are left out for people who hide them. */
+export function channelVideos(videos: SearchResult[], hideShorts: boolean): SearchResult[] {
+  return videos.filter((v) => !(hideShorts && v.isShort)).slice(0, CHANNEL_VIDEOS);
+}
+
+/** "12.3K subscribers" in plain words. Null when the channel hides the number. */
+export function subscribersLabel(n: number | null): string | null {
+  if (n == null || !Number.isFinite(n) || n < 0) return null;
+  const short =
+    n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(/\.0$/, "")} million` : n >= 1_000 ? `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, "")} thousand` : String(n);
+  return `${short} ${n === 1 ? "subscriber" : "subscribers"}`;
+}
+
+/** The channel on YouTube itself. */
+export function youtubeChannelUrl(id: string): string {
+  return `https://www.youtube.com/channel/${id}`;
+}
+
 /** A search shows this many videos, then hands over to YouTube. */
 export const SEARCH_TOTAL = 12;
 export const SEARCH_PAGE_SIZE = 6;

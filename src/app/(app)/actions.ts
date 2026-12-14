@@ -561,3 +561,17 @@ export async function markOpened(feedId: string, position: number) {
     .eq("position", position)
     .is("opened_at", null);
 }
+
+/** "Follow this channel" on a channel page. Uses the same path as adding a channel by its link. */
+export async function followChannel(formData: FormData) {
+  await requireUser();
+  const id = String(formData.get("channel_id") ?? "");
+  const q = String(formData.get("q") ?? "").slice(0, 80);
+  if (!/^UC[\w-]{22}$/.test(id)) redirect("/search");
+  const [result] = await addChannels([id]);
+  if (result?.ok) await channelsAdded();
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  params.set(result?.ok ? "ok" : "err", result?.ok ? "followed" : result?.stop ? "follow_limit" : "follow");
+  redirect(`/c/${id}?${params.toString()}`);
+}

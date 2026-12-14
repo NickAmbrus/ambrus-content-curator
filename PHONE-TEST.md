@@ -99,3 +99,4 @@ For anything that failed: the phone model, the iOS or Android version, which lin
 5. **Bigger digests.** A digest now has up to 100 videos on about 25 pages.
 6. **Captions.** In the control row press "Captions off". It turns to "Captions on" and the text appears on the video. The next video starts with captions too.
 7. **Full screen idle time.** In full screen the controls shrink to the strip 5 seconds after your last tap.
+8. **Channels in search.** Search for a channel name. Channels are listed above the videos. Tap one: it opens inside the app with its picture, About, "Follow this channel" and the 12 newest videos. Tap a video, then "Back to the channel". At the bottom, "See the full profile on YouTube" opens YouTube.

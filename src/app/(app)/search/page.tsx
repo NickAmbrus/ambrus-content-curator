@@ -4,7 +4,8 @@ import type { FeedCardItem } from "@/adapters/types";
 import { VideoCard } from "@/components/feed/VideoCard";
 import { Card, Input, LinkButton, Notice, PageShell, PageTitle } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/pending";
-import { normalizeQuery, searchPage, SEARCH_TOTAL, youtubeSearchUrl } from "@/core/search";
+import Link from "next/link";
+import { normalizeQuery, SEARCH_CHANNELS, searchPage, SEARCH_TOTAL, youtubeSearchUrl } from "@/core/search";
 import { youtubeSearch } from "@/lib/search";
 import { createClient, requireOnboarded, type Db, type Profile } from "@/lib/supabase/server";
 
@@ -65,7 +66,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return (
     <PageShell>
-      <PageTitle sub={`Searches YouTube and shows the top ${SEARCH_TOTAL} videos.`}>Search</PageTitle>
+      <PageTitle sub={`Searches YouTube and shows matching channels and the top ${SEARCH_TOTAL} videos.`}>Search</PageTitle>
       <Form action="/search" className="flex gap-2">
         <Input key={typed} type="search" name="q" defaultValue={typed} required maxLength={80} placeholder="Search YouTube" aria-label="Search words" autoFocus={!q} className="min-w-0 flex-1" />
         <SubmitButton pendingLabel="Searching">Search</SubmitButton>
@@ -92,6 +93,32 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         </div>
       ) : null}
 
+      {answer?.ok && answer.channels.length > 0 && (page?.page ?? 1) === 1 ? (
+        <section className="mt-6" aria-label="Channels">
+          <p className="mb-3 text-sm text-muted">Channels</p>
+          <ul className="flex flex-col gap-2">
+            {answer.channels.slice(0, SEARCH_CHANNELS).map((c) => (
+              <li key={c.id}>
+                <Link href={`/c/${c.id}?q=${encodeURIComponent(typed)}`} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 hover:bg-surface-2">
+                  {c.thumbnail ? (
+                    // Plain img on purpose: the picture comes straight from YouTube.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={c.thumbnail} alt="" width={48} height={48} loading="lazy" referrerPolicy="no-referrer" className="h-12 w-12 shrink-0 rounded-full bg-surface-2 object-cover" />
+                  ) : (
+                    <span className="h-12 w-12 shrink-0 rounded-full bg-surface-2" aria-hidden="true" />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{c.title}</span>
+                    <span className="block truncate text-sm text-muted">{c.description || "Channel"}</span>
+                  </span>
+                  <span className="shrink-0 text-sm text-muted">Channel</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {page && page.total === 0 ? (
         <Card className="mt-6 text-center">
           <p className="text-lg font-semibold">Nothing found</p>
@@ -107,7 +134,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {page && page.total > 0 ? (
         <>
           <p className="mb-3 mt-6 text-sm text-muted" aria-live="polite">
-            Page {page.page} of {page.pageCount} · top {page.total} on YouTube
+            Videos · page {page.page} of {page.pageCount} · top {page.total} on YouTube
           </p>
           <ol className="flex flex-col gap-3">
             {page.items.map((r, i) => (

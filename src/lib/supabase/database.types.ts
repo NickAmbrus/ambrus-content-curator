@@ -33,6 +33,25 @@ export type Database = {
         }
         Relationships: []
       }
+      channel_cache: {
+        Row: {
+          channel_id: string
+          data: NonNullable<Json>
+          fetched_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel_id: string
+          data: NonNullable<Json>
+          fetched_at?: string
+        }
+        Update: {
+          channel_id?: string
+          data?: NonNullable<Json>
+          fetched_at?: string
+        }
+        Relationships: []
+      }
       deliveries: {
         Row: {
           created_at: string
@@ -573,17 +592,20 @@ export type Database = {
       }
       search_cache: {
         Row: {
+          channels: NonNullable<Json>
           fetched_at: string
           query: string
           results: NonNullable<Json>
         }
         ComputedFields: never
         Insert: {
+          channels?: NonNullable<Json>
           fetched_at?: string
           query: string
           results: NonNullable<Json>
         }
         Update: {
+          channels?: NonNullable<Json>
           fetched_at?: string
           query?: string
           results?: NonNullable<Json>
