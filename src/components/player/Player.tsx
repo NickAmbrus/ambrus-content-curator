@@ -7,6 +7,7 @@ import { Button, LinkButton } from "@/components/ui";
 import { PLAYER_SHORTCUTS, playerShortcut, stepRate } from "@/core/shortcuts";
 import type { Chapter } from "@/core/types";
 import { formatDuration } from "@/lib/format";
+import { useVideoClicks } from "./useVideoClicks";
 
 /* The small part of YouTube's IFrame Player API this component uses. */
 export interface YTPlayer {
@@ -456,6 +457,19 @@ export function Player({
     }, 700);
   }, [fill]);
   const big = isFull || fill;
+
+  // A double click on the video switches full screen, as on YouTube. The same hook hands the
+  // keyboard back to the page after every click on the video, so F and the other keys keep working.
+  useVideoClicks(
+    useCallback(
+      (frame: HTMLIFrameElement) => {
+        const st = statusRef.current;
+        if (st === "loading" || st === "error" || !holder.current?.contains(frame)) return;
+        toggleFullscreen();
+      },
+      [toggleFullscreen],
+    ),
+  );
 
   // In full screen the controls step aside while the video plays. They return when the mouse
   // moves over them or the strip at the bottom, on a tap outside the video, and on any key.

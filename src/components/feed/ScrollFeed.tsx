@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PLAYER_HOST, PLAYER_VARS } from "@/adapters/youtube";
 import { loadApi, type YTPlayer } from "@/components/player/Player";
+import { useVideoClicks } from "@/components/player/useVideoClicks";
 import { LinkSpinner } from "@/components/ui/pending";
 
 export interface ScrollItem {
@@ -99,6 +100,9 @@ export function ScrollFeed({ items, onStarted }: { items: ScrollItem[]; onStarte
     for (const el of boxes.current.values()) io.observe(el);
     return () => io.disconnect();
   }, [items]);
+
+  // A click on a Short moves the keyboard into YouTube's frame. The page takes it back, so the keys below keep working.
+  useVideoClicks();
 
   // As in YouTube's Shorts: the down and up arrows (or J and K) go to the next and the previous Short, M switches the sound.
   useEffect(() => {

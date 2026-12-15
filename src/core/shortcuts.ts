@@ -92,7 +92,7 @@ export const PLAYER_SHORTCUTS: readonly { keys: string; does: string }[] = [
   { keys: "← and →", does: "Back or forward 5 seconds" },
   { keys: "0 to 9", does: "Jump to 0% to 90% of the video" },
   { keys: "M", does: "Mute or unmute" },
-  { keys: "F", does: "Full screen on or off" },
+  { keys: "F or a double click on the video", does: "Full screen on or off" },
   { keys: "C", does: "Captions on or off" },
   { keys: "Shift + > and Shift + <", does: "Faster or slower" },
   { keys: "↑ and ↓", does: "Volume, in full screen" },
