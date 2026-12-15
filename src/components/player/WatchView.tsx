@@ -44,6 +44,8 @@ export function WatchView({
   chapters,
   description,
   extra,
+  nextHref,
+  previousHref,
 }: {
   videoId: string;
   title: string;
@@ -61,6 +63,9 @@ export function WatchView({
   description?: string | null;
   /** Shown right under the title line. Used for "Add to playlist". */
   extra?: ReactNode;
+  /** The next and the previous video of the same digest, for Shift+N and Shift+P. */
+  nextHref?: string;
+  previousHref?: string;
 }) {
   const linked = Boolean(channelHref && sourceTitle);
   const meta = [linked ? null : sourceTitle, publishedAt ? timeAgo(publishedAt, now) : null, formatDuration(durationSeconds)]
@@ -69,7 +74,7 @@ export function WatchView({
   return (
     <div>
       {notice}
-      <Player videoId={videoId} title={title} backHref={backHref} backLabel={backLabel} chapters={chapters}>
+      <Player videoId={videoId} title={title} backHref={backHref} backLabel={backLabel} chapters={chapters} nextHref={nextHref} previousHref={previousHref}>
         <h1 className="mt-5 text-xl font-semibold leading-snug">{title}</h1>
         {linked ? (
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">

@@ -1,8 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { PLAYER_HOST, PLAYER_VARS, watchUrl } from "@/adapters/youtube";
 import { Button, LinkButton } from "@/components/ui";
+import { PLAYER_SHORTCUTS, playerShortcut, stepRate } from "@/core/shortcuts";
 import type { Chapter } from "@/core/types";
 import { formatDuration } from "@/lib/format";
 
@@ -180,6 +182,8 @@ export function Player({
   backHref,
   backLabel,
   chapters,
+  nextHref,
+  previousHref,
   children,
 }: {
   videoId: string;
@@ -187,9 +191,13 @@ export function Player({
   backHref: string;
   backLabel: string;
   chapters?: Chapter[] | null;
+  /** The next and the previous video of the same digest. Shift+N and Shift+P lead there. */
+  nextHref?: string;
+  previousHref?: string;
   /** Shown between the controls and the chapter list: the title and the way back. */
   children?: ReactNode;
 }) {
+  const router = useRouter();
   const shell = useRef<HTMLDivElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
@@ -339,10 +347,14 @@ export function Player({
 
   const pause = useCallback(() => player.current?.pauseVideo(), []);
 
+  // YouTube's player reports a jump a moment late. Several presses in a row add up from the last target.
+  const lastSeek = useRef<{ to: number; at: number } | null>(null);
   const seekBy = useCallback((delta: number) => {
     const p = player.current;
     if (!p) return;
-    const next = Math.max(0, Math.min((p.getDuration() || 0) - 1, (p.getCurrentTime() || 0) + delta));
+    const recent = lastSeek.current && Date.now() - lastSeek.current.at < 800 ? lastSeek.current.to : null;
+    const next = Math.max(0, Math.min((p.getDuration() || 0) - 1, (recent ?? (p.getCurrentTime() || 0)) + delta));
+    lastSeek.current = { to: next, at: Date.now() };
     p.seekTo(next, true);
     setTime(next);
   }, []);
@@ -480,6 +492,47 @@ export function Player({
       /* private browsing: the choice lasts for this video only */
     }
   }, []);
+
+  // YouTube's keyboard shortcuts. Typing in a field and keys with Ctrl, Cmd or Alt are left alone.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName ?? "";
+      const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(el?.isContentEditable);
+      const onControl = tag === "BUTTON" || tag === "A" || tag === "SUMMARY";
+      const action = playerShortcut(e, { typing, onControl, big });
+      if (!action) return;
+      if (action.type === "next" || action.type === "previous") {
+        const href = action.type === "next" ? nextHref : previousHref;
+        if (!href) return;
+        e.preventDefault();
+        router.push(href);
+        return;
+      }
+      const p = player.current;
+      const st = statusRef.current;
+      if (!p || st === "loading" || st === "error") return;
+      e.preventDefault();
+      if (action.type === "toggle") {
+        if (st === "playing" || st === "buffering") pause();
+        else play();
+      } else if (action.type === "seek") seekBy(action.by);
+      else if (action.type === "seekTo") {
+        const length = p.getDuration() || 0;
+        if (length <= 0) return;
+        const to = Math.floor(length * action.fraction);
+        lastSeek.current = { to, at: Date.now() };
+        p.seekTo(to, true);
+        setTime(to);
+      } else if (action.type === "mute") toggleMute();
+      else if (action.type === "fullscreen") toggleFullscreen();
+      else if (action.type === "captions") toggleCaptions();
+      else if (action.type === "rate") chooseRate(stepRate(RATES, rate, action.step));
+      else if (action.type === "volume") changeVolume(Math.max(0, Math.min(100, volume + action.by)));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [big, rate, volume, nextHref, previousHref, router, play, pause, seekBy, toggleMute, toggleFullscreen, toggleCaptions, chooseRate, changeVolume]);
 
   const jumpTo = useCallback((seconds: number) => {
     const p = player.current;
@@ -658,6 +711,20 @@ export function Player({
       ) : null}
 
       {children}
+
+      {status !== "error" ? (
+        <details className="mt-3 hidden rounded-xl border border-line bg-surface pointer-fine:block">
+          <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-medium">Keyboard shortcuts</summary>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-line px-4 py-3 text-sm">
+            {PLAYER_SHORTCUTS.map((s) => (
+              <div key={s.keys} className="contents">
+                <dt className="font-medium tabular-nums">{s.keys}</dt>
+                <dd className="text-muted">{s.does}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      ) : null}
 
       {chapters && chapters.length > 0 && status !== "error" ? (
         <section className="mt-8" aria-label="Chapters">

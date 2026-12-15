@@ -100,9 +100,34 @@ export function ScrollFeed({ items, onStarted }: { items: ScrollItem[]; onStarte
     return () => io.disconnect();
   }, [items]);
 
+  // As in YouTube's Shorts: the down and up arrows (or J and K) go to the next and the previous Short, M switches the sound.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName ?? "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el?.isContentEditable || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (key === "m") {
+        e.preventDefault();
+        switchSound();
+        return;
+      }
+      const step = key === "ArrowDown" || key === "j" ? 1 : key === "ArrowUp" || key === "k" ? -1 : 0;
+      if (step === 0) return;
+      const order = items.map((i) => i.position);
+      const at = active == null ? (step > 0 ? -1 : order.length) : order.indexOf(active);
+      const target = boxes.current.get(order[Math.max(0, Math.min(order.length - 1, at + step))]);
+      if (!target) return;
+      e.preventDefault();
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   return (
     <>
-      <div className="sticky top-2 z-10 mb-4 flex justify-end">
+      <div className="sticky top-2 z-10 mb-4 flex justify-end sm:top-16">
         <button
           type="button"
           onClick={switchSound}

@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Form from "next/form";
 import type { FeedCardItem } from "@/adapters/types";
 import { VideoCard } from "@/components/feed/VideoCard";
-import { Card, Input, LinkButton, Notice, PageShell, PageTitle } from "@/components/ui";
-import { SubmitButton } from "@/components/ui/pending";
+import { Card, LinkButton, Notice, PageShell, PageTitle } from "@/components/ui";
 import Link from "next/link";
 import { normalizeQuery, SEARCH_CHANNELS, searchPage, SEARCH_TOTAL, youtubeSearchUrl } from "@/core/search";
 import { youtubeSearch } from "@/lib/search";
@@ -67,12 +65,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return (
     <PageShell>
-      <PageTitle sub={`Searches YouTube and shows matching channels and the top ${SEARCH_TOTAL} videos.`}>Search</PageTitle>
-      {forCreator && !q ? <p className="mb-3 text-sm">Type the creator&apos;s name. Matching channels come first in the results.</p> : null}
-      <Form action="/search" className="flex gap-2">
-        <Input key={typed} type="search" name="q" defaultValue={typed} required maxLength={80} placeholder={forCreator ? "Creator's name" : "Search YouTube"} aria-label="Search words" autoFocus={!q} className="min-w-0 flex-1" />
-        <SubmitButton pendingLabel="Searching">Search</SubmitButton>
-      </Form>
+      {q ? (
+        <h1 className="break-words text-xl font-semibold">Results for &ldquo;{typed}&rdquo;</h1>
+      ) : (
+        <>
+          <PageTitle sub={`Type in the search bar at the top. It searches YouTube and shows matching channels and the top ${SEARCH_TOTAL} videos.`}>Search</PageTitle>
+          {forCreator ? <p className="text-sm">Type the creator&apos;s name. Matching channels come first in the results.</p> : null}
+        </>
+      )}
 
       {answer && !answer.ok ? (
         <div className="mt-6">

@@ -61,6 +61,8 @@ export default async function WatchPage({ params }: { params: Promise<{ feedId: 
         chapters={item.chapters}
         description={item.description}
         notice={why ? <p className="mb-3 text-sm text-muted">{why}</p> : undefined}
+        nextHref={position + 1 < feed.item_count ? `/f/${feed.id}/${position + 1}` : undefined}
+        previousHref={position > 0 && position < feed.item_count ? `/f/${feed.id}/${position - 1}` : undefined}
         extra={
           <PlaylistButton
             userId={profile.user_id}
