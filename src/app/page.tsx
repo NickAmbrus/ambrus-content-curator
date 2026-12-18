@@ -3,6 +3,7 @@ import { LoginForm } from "@/components/auth/LoginForm";
 import { HeaderLink, SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { Card, LinkButton, Notice, PageShell } from "@/components/ui";
 import { TURNSTILE_SITE_KEY, hasSupabase } from "@/lib/env";
+import { googleConfigured } from "@/lib/google";
 
 const STEPS = [
   { title: "Choose your channels", text: "Paste your YouTube subscriptions in one go, or add channels one by one." },
@@ -132,6 +133,21 @@ export default async function LandingPage({
               offered as plain links, because Reddit no longer lets new apps read posts.
             </p>
           </div>
+          {googleConfigured() ? (
+            <div className="sm:col-span-2">
+              <h2 className="text-xl font-semibold">Connecting YouTube is optional</h2>
+              <p className="mt-2 text-muted">
+                In Settings you can press &quot;Import my YouTube subscriptions&quot;. Google then asks you to let Ambrus Content
+                Curator view your YouTube account. The app reads the list of channels you subscribe to once, follows those
+                channels here, and hands the permission back to Google right away. It changes nothing on YouTube and keeps no
+                Google token. The{" "}
+                <Link href="/privacy" className="underline">
+                  privacy page
+                </Link>{" "}
+                has the details.
+              </p>
+            </div>
+          ) : null}
         </section>
 
         <p className="mt-14 text-xs text-muted">

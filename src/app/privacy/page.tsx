@@ -18,7 +18,7 @@ export default function PrivacyPage() {
         <HeaderLink href="/login">Sign in</HeaderLink>
       </SiteHeader>
       <PageShell width="lg">
-        <PageTitle sub="Last updated 13 December 2026">Privacy</PageTitle>
+        <PageTitle sub="Last updated 18 December 2026">Privacy</PageTitle>
         <Prose>
           <p>
             Ambrus Content Curator is a free, non-commercial project run by Nick Ambrus. This page says, in plain words,
@@ -75,6 +75,14 @@ export default function PrivacyPage() {
               , including the Limited Use requirements.
             </p>
           ) : null}
+          {googleConfigured() ? (
+            <p>
+              The channels found this way are saved as the channels you follow, the same as channels you add by hand. They stay
+              until you remove them in Settings or delete your account. Information received from Google is never shared with,
+              sold to or transferred to anyone. It is never used for advertising and never used to train AI models. The list of
+              followed channels sits in the app&apos;s database at Supabase, which stores it for the app and does nothing else with it.
+            </p>
+          ) : null}
           <p>
             When you search, the app&apos;s server sends your search words to YouTube. YouTube sees the words and the app, and
             does not see who searched. The app keeps the words and YouTube&apos;s answer for up to 7 days so the same search is
@@ -96,18 +104,36 @@ export default function PrivacyPage() {
             <li>Your browser&apos;s push service (Apple, Google or Mozilla), only if you switch on notifications.</li>
           </ul>
 
+          <h2>How your data is protected</h2>
+          <ul>
+            <li>Every connection to the app is encrypted with HTTPS (TLS).</li>
+            <li>The database encrypts everything it stores (AES-256) and is hosted in the European Union.</li>
+            <li>Each account can read and change only its own data. The database enforces this rule itself for every request.</li>
+            <li>There are no passwords to steal. Sign-in uses a new 6-digit code each time.</li>
+            <li>No Google token is stored. The permission for the subscription import is handed back to Google within the same request.</li>
+            <li>The keys for the database and for Google stay on the server and are never sent to your browser. Only the person who runs this copy has administrator access.</li>
+          </ul>
+
           <h2>How long things are kept</h2>
           <ul>
             <li>Digests and the delivery log: 30 days.</li>
             <li>Daily time totals and sittings: 90 days.</li>
             <li>The record of opened videos: 90 days.</li>
-            <li>Your account and settings: until you delete the account.</li>
+            <li>Your account, your settings and the channels you follow, including channels imported from YouTube: until you remove them or delete the account.</li>
+            <li>Google sign-in tokens: never stored.</li>
           </ul>
 
           <h2>Your choices</h2>
           <ul>
             <li>Delete your account and all of the above at once: Settings, Account, &quot;Delete my account&quot;. It takes effect immediately.</li>
             <li>Stop emails or notifications at any time in Settings.</li>
+            <li>
+              Remove the app&apos;s access to your Google account:{" "}
+              <a href="https://myaccount.google.com/connections" rel="noopener">
+                Google Account, Third-party apps and services
+              </a>
+              . The app already hands the permission back after each import, so normally nothing is listed there.
+            </li>
             <li>
               Ask a question or request a copy of your data:{" "}
               {CONTACT ? <a href={`mailto:${CONTACT}`}>{CONTACT}</a> : <a href={ISSUES} rel="noopener">open an issue on GitHub</a>}.
